@@ -16,6 +16,7 @@ import (
 	"github.com/dundee/gdu/v6/internal/testapp"
 	"github.com/dundee/gdu/v6/internal/testdev"
 	"github.com/dundee/gdu/v6/internal/testdir"
+	"github.com/dundee/gdu/v6/internal/timefilter"
 	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/analyze/badger"
 	"github.com/dundee/gdu/v6/pkg/device"
@@ -1107,11 +1108,15 @@ func TestCreateUIAppliesSettings(t *testing.T) {
 	simScreen := testapp.CreateSimScreen()
 	defer simScreen.Fini()
 
+	tf, err := timefilter.NewTimeFilter("", "", "1h", "", time.Now(), time.UTC)
+	require.NoError(t, err)
+
 	ui := CreateUI(testapp.CreateMockedApp(true), simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{
+		Scan:    config.Scan{TimeFilter: tf},
 		Display: config.Display{ItemCount: true, MTime: true, SymlinkTarget: true, CollapsePath: true, SortBy: "name", SortOrder: "asc"},
 		Delete:  config.Delete{Disabled: true, InParallel: true},
 		TUI: config.TUI{
-			Shell: "/bin/zsh", NoViewFile: true, NoSpawnShell: true, NoConfirmQuit: true, CtrlCQuits: true, BrowseParentDirs: true,
+			Shell: "/bin/zsh", ChangeCwd: true, NoViewFile: true, NoSpawnShell: true, NoConfirmQuit: true, CtrlCQuits: true, BrowseParentDirs: true,
 			Style: config.Style{
 				SelectedRowText: "red", FooterText: "blue", HeaderHidden: true, ResultRowNumber: "green",
 				CurrentItemNameMaxLen: 30, OldSizeBar: true, ShowBarPercentage: true, ShowItemCountBar: true, ShowDiskProgressBar: true,
@@ -1125,6 +1130,8 @@ func TestCreateUIAppliesSettings(t *testing.T) {
 	assert.True(t, ui.noDelete && ui.deleteInParallel)
 	assert.Equal(t, "/bin/zsh", ui.shellBin)
 	assert.True(t, ui.noViewFile && ui.noSpawnShell && ui.ctrlCQuits && ui.browseParentDirs)
+	assert.NotNil(t, ui.changeCwdFn)
+	assert.True(t, ui.noDeleteWithFilter)
 	assert.False(t, ui.confirmQuit)
 	assert.Equal(t, tcell.GetColor("red"), ui.selectedTextColor)
 	assert.Equal(t, "blue", ui.footerTextColor)
@@ -1148,6 +1155,11 @@ func TestShowInfoOnEmptyDirDoesNotPanic(t *testing.T) {
 		f()
 	}
 
+	assert.NotPanics(t, func() {
+		ui.showInfo()
+	})
+	assert.False(t, ui.pages.HasPage("info"))
+	ui.table.Clear()
 	assert.NotPanics(t, func() {
 		ui.showInfo()
 	})

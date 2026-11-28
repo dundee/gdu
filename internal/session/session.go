@@ -157,9 +157,6 @@ func (s *Session) Scan(ctx context.Context, paths []string, observe Observer) an
 		roots = append(roots, root)
 	}
 
-	if len(roots) == 0 {
-		return nil
-	}
 	root := roots[0]
 	if len(paths) > 1 {
 		items := make([]fs.Item, len(roots))

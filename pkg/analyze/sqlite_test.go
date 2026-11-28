@@ -1058,6 +1058,94 @@ func TestSqliteReplaceEntryUpdatesFileAndAncestors(t *testing.T) {
 	assert.Equal(t, int64(0), after.GetUsage())
 }
 
+func TestSqliteRemoveFileIgnoresForeignItemAndPreservesStatsOnDBError(t *testing.T) {
+	rootPath := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(rootPath, "data.bin"), []byte("hello world"), 0o600))
+
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	analyzer, err := createSqliteAnalyzer(dbPath)
+	require.NoError(t, err)
+	defer analyzer.storage.Close()
+
+	root := analyzer.AnalyzeDir(context.Background(), rootPath, Options{}).(*SqliteItem)
+	origCount := root.GetItemCount()
+	origSize := root.GetSize()
+	origUsage := root.GetUsage()
+
+	root.RemoveFile(&File{Name: "foreign", Size: 100, Usage: 100})
+	assert.Equal(t, origCount, root.GetItemCount())
+	assert.Equal(t, origSize, root.GetSize())
+
+	var target fs.Item
+	for item := range root.GetFiles(fs.SortByName, fs.SortAsc) {
+		if item.GetName() == "data.bin" {
+			target = item
+		}
+	}
+	require.NotNil(t, target)
+
+	require.NoError(t, analyzer.storage.Close())
+	root.RemoveFile(target)
+	assert.Equal(t, origCount, root.GetItemCount())
+	assert.Equal(t, origSize, root.GetSize())
+	assert.Equal(t, origUsage, root.GetUsage())
+}
+
+func TestSqliteReplaceEntryValidationAndRollback(t *testing.T) {
+	rootPath := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(rootPath, "sub"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(rootPath, "data.bin"), []byte("hello world"), 0o600))
+
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	analyzer, err := createSqliteAnalyzer(dbPath)
+	require.NoError(t, err)
+	defer analyzer.storage.Close()
+
+	root := analyzer.AnalyzeDir(context.Background(), rootPath, Options{}).(*SqliteItem)
+	var fileItem, dirItem fs.Item
+	for item := range root.GetFiles(fs.SortByName, fs.SortAsc) {
+		switch item.GetName() {
+		case "data.bin":
+			fileItem = item
+		case "sub":
+			dirItem = item
+		}
+	}
+	require.NotNil(t, fileItem)
+	require.NotNil(t, dirItem)
+
+	assert.ErrorIs(t, ReplaceEntry(root, &File{Name: "foreign", Parent: root}, &File{Name: "foreign"}), ErrNotChangeable)
+	assert.ErrorIs(t, ReplaceEntry(root, dirItem, &File{Name: "sub"}), ErrNotChangeable)
+	assert.ErrorIs(t, ReplaceEntry(root, fileItem, &Dir{File: &File{Name: "data.bin"}}), ErrNotChangeable)
+
+	origSize := root.GetSize()
+	_, err = analyzer.storage.db.Exec("DROP TABLE items")
+	require.NoError(t, err)
+
+	assert.Error(t, ReplaceEntry(root, fileItem, &File{Name: "data.bin"}))
+	assert.Equal(t, origSize, root.GetSize())
+	assert.Error(t, analyzer.storage.RemoveItemAndUpdateStats(fileItem.(*SqliteItem).id, 1, 1, 1))
+}
+
+func TestSqliteBeginBulkInsertCleansUpOnUpdatePrepareError(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	storage, err := openSqliteStorage(dbPath)
+	require.NoError(t, err)
+	defer storage.Close()
+
+	_, err = storage.db.Exec(
+		`DROP TABLE items; CREATE TABLE items (` +
+			`parent_id INTEGER, name TEXT, size INTEGER, usage INTEGER, item_count INTEGER, mtime INTEGER, flag TEXT, is_dir INTEGER)`,
+	)
+	require.NoError(t, err)
+
+	err = storage.BeginBulkInsert()
+	assert.Error(t, err)
+	assert.Nil(t, storage.tx)
+	assert.Nil(t, storage.insertStmt)
+	assert.Nil(t, storage.updateStmt)
+}
+
 func BenchmarkSqliteAnalyzeDir(b *testing.B) {
 	fin := testdir.CreateTestDir()
 	defer fin()

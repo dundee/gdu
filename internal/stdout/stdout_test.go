@@ -489,6 +489,21 @@ func TestShowDevices(t *testing.T) {
 	assert.Contains(t, output.String(), "xxx")
 }
 
+func TestShowDevicesUsagePercent(t *testing.T) {
+	var output bytes.Buffer
+	getter := testdev.DevicesInfoGetterMock{
+		Devices: []*device.Device{
+			{Name: "/dev/zero", Size: 0, Free: 0, MountPoint: "/zero"},
+			{Name: "/dev/disk1", Size: 4096, Free: 1024, MountPoint: "/mnt"},
+		},
+	}
+
+	ui := CreateStdoutUI(&output, io.Discard, analyze.CreateTopDirAnalyzer(), &config.Settings{})
+	assert.NoError(t, ui.ListDevices(getter))
+	assert.Contains(t, output.String(), "0%")
+	assert.Contains(t, output.String(), "75%")
+}
+
 func TestShowDevicesWithColor(t *testing.T) {
 	output := bytes.NewBuffer(make([]byte, 10))
 

@@ -19,6 +19,12 @@ import (
 // and serves the SPA and API until interrupted. It blocks, mirroring the other
 // frontends' StartUILoop contract.
 func (ui *UI) StartUILoop() error {
+	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return ui.serve(sigCtx)
+}
+
+func (ui *UI) serve(ctx context.Context) error {
 	listener, err := net.Listen("tcp", ui.listenAddr)
 	if err != nil {
 		return fmt.Errorf("binding %s: %w", ui.listenAddr, err)
@@ -40,22 +46,19 @@ func (ui *UI) StartUILoop() error {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	serveDone := make(chan struct{})
 	shutdownDone := make(chan struct{})
 	go func() {
 		defer close(shutdownDone)
 		select {
-		case <-sigCtx.Done():
+		case <-ctx.Done():
 		case <-serveDone:
 			return
 		}
 		ui.hub.closeAll()
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err := srv.Shutdown(ctx); err != nil {
+		if err := srv.Shutdown(shutdownCtx); err != nil {
 			slog.Warn("webui: shutting down", "err", err)
 		}
 	}()

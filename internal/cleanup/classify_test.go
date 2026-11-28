@@ -571,6 +571,14 @@ func TestRootExcludeAndUnder(t *testing.T) {
 	}).Analyze(root, nil)
 	_, ok = resExcluded.Match(model)
 	assert.False(t, ok)
+
+	fsRoot := build("", dir("/", dir("tmp", dir("models", file("m", 100)))))
+	resRoot := newClassifier(t, Config{
+		Rules: []Rule{{Category: MLModel, Confidence: Review, Path: "/*/models"}},
+	}).Analyze(fsRoot, nil)
+	m, ok = resRoot.Match(child(t, fsRoot, "tmp", "models"))
+	require.True(t, ok)
+	assert.Equal(t, MLModel, m.Category)
 }
 
 func TestInvalidMarkerGlobRejected(t *testing.T) {

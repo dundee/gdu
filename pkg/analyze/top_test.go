@@ -110,3 +110,17 @@ func TestAdd3(t *testing.T) {
 	assert.Equal(t, "file4", topList.Items[1].GetName())
 	assert.Equal(t, "file3", topList.Items[2].GetName())
 }
+
+func TestTopListNonPositiveCount(t *testing.T) {
+	for _, count := range []int{0, -1} {
+		tl := NewTopList(count, fs.SortBySize)
+		tl.Add(&File{Name: "file1", Size: 100, Usage: 100})
+		assert.Empty(t, tl.Items)
+	}
+
+	dir := &Dir{
+		File:  &File{Name: "root"},
+		Files: fs.Files{&File{Name: "file1", Size: 100, Usage: 100}},
+	}
+	assert.Empty(t, CollectTopFiles(dir, 0, fs.SortBySize))
+}
