@@ -1,7 +1,6 @@
 :root {
   --bg: #14171c;
   --bg-panel: #1b1f27;
-  --bg-header: #2479d0;
   --bg-row-hover: #232a35;
   --text: #e6e9ef;
   --text-muted: #8b94a3;
@@ -168,7 +167,6 @@ body {
 
 .treemap-view .treemap {
   height: 100%;
-  aspect-ratio: auto;
   overflow: hidden;
   border-radius: 6px;
 }
@@ -244,7 +242,6 @@ body {
 .treemap {
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 2;
   outline: 0 solid transparent;
   transition: outline-color 0.15s ease;
 }

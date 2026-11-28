@@ -40,22 +40,30 @@ func (ui *UI) StartUILoop() error {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	serveDone := make(chan struct{})
 	shutdownDone := make(chan struct{})
 	go func() {
-		sig := make(chan os.Signal, 1)
-		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-		<-sig
+		defer close(shutdownDone)
+		select {
+		case <-sigCtx.Done():
+		case <-serveDone:
+			return
+		}
+		ui.hub.closeAll()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := srv.Shutdown(ctx); err != nil {
 			slog.Warn("webui: shutting down", "err", err)
 		}
-		close(shutdownDone)
 	}()
 
 	err = srv.Serve(listener)
+	close(serveDone)
+	<-shutdownDone
 	if errors.Is(err, http.ErrServerClosed) {
-		<-shutdownDone
 		return nil
 	}
 	return err

@@ -1,6 +1,6 @@
 import type { CategoriesResponse, NodeResponse, SortKey, SortOrder, Status, TreeNode } from './types';
 
-async function responseError(res: Response): Promise<Error & { status: number }> {
+async function responseError(res: Response): Promise<Error> {
   let message = `request failed: ${res.status}`;
   try {
     const body = (await res.json()) as { error?: string };
@@ -10,7 +10,7 @@ async function responseError(res: Response): Promise<Error & { status: number }>
   } catch {
     // ignore non-JSON error bodies
   }
-  return Object.assign(new Error(message), { status: res.status });
+  return new Error(message);
 }
 
 // The tab-scoped session storage key index.html keeps the per-process token

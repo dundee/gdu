@@ -14,6 +14,7 @@ import (
 type repo struct {
 	root     string
 	patterns []gitignore.Pattern
+	matcher  gitignore.Matcher
 }
 
 // enterDir is called before walking a directory's children. It starts a new
@@ -30,11 +31,16 @@ func (w *walker) enterDir(path string, names map[string]struct{}) func() {
 		return func() {}
 	}
 	before := len(r.patterns)
+	prevMatcher := r.matcher
 	if _, ok := names[".gitignore"]; ok {
-		r.patterns = append(r.patterns, readGitignore(filepath.Join(path, ".gitignore"), r.relParts(path))...)
+		if added := readGitignore(filepath.Join(path, ".gitignore"), r.relParts(path)); len(added) > 0 {
+			r.patterns = append(r.patterns, added...)
+			r.matcher = gitignore.NewMatcher(r.patterns)
+		}
 	}
 	return func() {
 		r.patterns = r.patterns[:before]
+		r.matcher = prevMatcher
 		if pushed {
 			w.repos = w.repos[:len(w.repos)-1]
 		}
@@ -50,14 +56,14 @@ func (w *walker) currentRepo() *repo {
 
 func (w *walker) gitIgnored(path string, isDir bool) bool {
 	r := w.currentRepo()
-	if r == nil || len(r.patterns) == 0 || path == r.root {
+	if r == nil || r.matcher == nil || path == r.root {
 		return false
 	}
 	parts := r.relParts(path)
 	if len(parts) == 0 || parts[0] == ".git" {
 		return false
 	}
-	return gitignore.NewMatcher(r.patterns).Match(parts, isDir)
+	return r.matcher.Match(parts, isDir)
 }
 
 func (r *repo) relParts(path string) []string {

@@ -17,7 +17,6 @@ export interface TreeLayoutRect {
   y: number;
   w: number;
   h: number;
-  depth: number;
   ancestorPaths: string[];
   colorPath: string;
 }
@@ -38,7 +37,6 @@ export function layoutTree(
   const visit = (
     parent: TreeNode,
     bounds: Bounds,
-    depth: number,
     ancestorPaths: string[],
     inheritedColorPath: string | null,
   ) => {
@@ -94,7 +92,6 @@ export function layoutTree(
         y: rect.y,
         w: rect.w,
         h: rect.h,
-        depth,
         ancestorPaths,
         colorPath,
       });
@@ -102,7 +99,6 @@ export function layoutTree(
         visit(
           child,
           rect,
-          depth + 1,
           [...ancestorPaths, child.path],
           colorPath,
         );
@@ -113,7 +109,6 @@ export function layoutTree(
   visit(
     root,
     { x: 0, y: 0, w: options.width, h: options.height },
-    0,
     [root.path],
     null,
   );

@@ -554,3 +554,28 @@ func TestForgetMarkerInSplitDirectoryCarriesItsMatch(t *testing.T) {
 	assert.Equal(t, AppCache, m.Category, "without its marker it gets the split directory's match")
 	assert.Equal(t, Totals{MLModel: {Usage: 50, Size: 50}, AppCache: {Usage: 7, Size: 7}}, res.Totals(root))
 }
+
+func TestRootExcludeAndUnder(t *testing.T) {
+	root := build("/", dir("tmp", file("model.gguf", 100)))
+	model := child(t, root, "model.gguf")
+
+	resUnder := newClassifier(t, Config{
+		Rules: []Rule{{Category: MLModel, Confidence: Review, File: "*.gguf", Under: "/"}},
+	}).Analyze(root, nil)
+	m, ok := resUnder.Match(model)
+	require.True(t, ok)
+	assert.Equal(t, MLModel, m.Category)
+
+	resExcluded := newClassifier(t, Config{
+		Exclude: []string{"/"},
+	}).Analyze(root, nil)
+	_, ok = resExcluded.Match(model)
+	assert.False(t, ok)
+}
+
+func TestInvalidMarkerGlobRejected(t *testing.T) {
+	_, err := NewClassifier(Config{
+		Rules: []Rule{{Category: BuildArtifact, Confidence: Safe, Dir: "out", Markers: []string{"[bad"}}},
+	}, "/home/u")
+	assert.Error(t, err)
+}

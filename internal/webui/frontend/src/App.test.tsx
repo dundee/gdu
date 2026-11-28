@@ -862,4 +862,16 @@ describe('optimistic deletion', () => {
 
     expect(api.deleteNode).toHaveBeenCalledTimes(1);
   });
+
+  it('blocks treemap delete shortcut while the help modal is open', async () => {
+    await openTreemap();
+
+    fireEvent.click(screen.getByRole('button', { name: /file\.txt/ }));
+    fireEvent.keyDown(window, { key: '?' });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    fireEvent.keyDown(window, { code: 'KeyD' });
+    expect(api.deleteNode).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Delete file\.txt/i)).toBeNull();
+  });
 });

@@ -56,16 +56,6 @@ func NewClassifier(cfg Config, home string) (*Classifier, error) {
 	return c, nil
 }
 
-// NewDefaultClassifier applies DefaultRules only.
-func NewDefaultClassifier(home string) *Classifier {
-	c, err := NewClassifier(Config{}, home)
-	if err != nil {
-		// only user rules are validated, so this cannot happen
-		panic(err)
-	}
-	return c
-}
-
 func (r *Rule) compile(home string) {
 	if r.Path != "" {
 		r.Path = filepath.Clean(expandHome(r.Path, home))
@@ -359,7 +349,7 @@ func (w *walker) walk(it fs.Item, path string, siblings map[string]struct{}, car
 // totals as its own.
 func (w *walker) walkChildren(it fs.Item, path string, carried *Match) Totals {
 	children := entries(it, w.tree)
-	names := make(map[string]struct{})
+	names := make(map[string]struct{}, len(children))
 	for _, child := range children {
 		names[child.GetName()] = struct{}{}
 	}
@@ -459,8 +449,9 @@ func (c *Classifier) affectsSiblings(name string) bool {
 }
 
 func (w *walker) childNames(dir fs.Item) map[string]struct{} {
-	names := make(map[string]struct{})
-	for _, child := range entries(dir, w.tree) {
+	children := entries(dir, w.tree)
+	names := make(map[string]struct{}, len(children))
+	for _, child := range children {
 		names[child.GetName()] = struct{}{}
 	}
 	return names
@@ -508,10 +499,19 @@ func segmentsMatch(patterns, segments []string) bool {
 }
 
 func splitPath(path string) []string {
-	return strings.Split(filepath.Clean(path), string(filepath.Separator))
+	clean := filepath.Clean(path)
+	sep := string(filepath.Separator)
+	if clean == sep {
+		return []string{""}
+	}
+	return strings.Split(clean, sep)
 }
 
 // isBelow reports whether path is strictly inside dir.
 func isBelow(path, dir string) bool {
-	return strings.HasPrefix(path, dir+string(filepath.Separator))
+	sep := string(filepath.Separator)
+	if strings.HasSuffix(dir, sep) {
+		return len(path) > len(dir) && strings.HasPrefix(path, dir)
+	}
+	return strings.HasPrefix(path, dir+sep)
 }

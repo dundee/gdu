@@ -285,7 +285,9 @@ func (ui *UI) handleEvents(w http.ResponseWriter, r *http.Request) {
 	if last == "" {
 		last = ui.statusJSON()
 	}
-	fmt.Fprintf(w, "data: %s\n\n", statusJSONForClient(last, local))
+	if _, err := fmt.Fprintf(w, "data: %s\n\n", statusJSONForClient(last, local)); err != nil {
+		return
+	}
 	flusher.Flush()
 
 	for {
@@ -296,7 +298,9 @@ func (ui *UI) handleEvents(w http.ResponseWriter, r *http.Request) {
 			if !open {
 				return
 			}
-			fmt.Fprintf(w, "data: %s\n\n", statusJSONForClient(msg, local))
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", statusJSONForClient(msg, local)); err != nil {
+				return
+			}
 			flusher.Flush()
 		}
 	}

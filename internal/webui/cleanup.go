@@ -266,6 +266,9 @@ func buildCategoryTree(it fs.Item, res *cleanup.Result) treeJSON {
 	}
 	for _, c := range all {
 		node := nodes[c.category]
+		if node == nil {
+			continue
+		}
 		child := &treeJSON{nodeJSON: toNodeJSON(c.item, res), Children: []*treeJSON{}}
 		node.Children = append(node.Children, child)
 	}

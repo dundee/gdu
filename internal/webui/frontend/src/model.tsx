@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { Node, NodeResponse, SortKey, SortOrder, Status, TreeNode } from './types';
 import { fetchNode, fetchStatus, storedActionToken, subscribeStatus, type DeleteMode } from './api';
-import { colorMapFor, computeSlices } from './slices';
+import { colorMapFor, metricValue } from './slices';
 import { useLatest } from './useLatest';
 import { amountValue, type Projection } from './cleanup';
 
@@ -75,7 +75,6 @@ export interface GduModel {
   setLoadError: (message: string | null) => void;
   handleSelect: (node: Node) => void;
   navigateToPath: (path: string) => void;
-  refreshNode: () => Promise<NodeResponse>;
   showHelp: boolean;
   setShowHelp: (show: boolean) => void;
   // Recursive-tree cache, keyed by path. Lives here (rather than inside
@@ -99,7 +98,7 @@ export interface GduModel {
   // Requests still running. Navigating meanwhile keeps their items marked
   // wherever they show up; an item being deleted cannot be opened.
   deletionsInFlight: number;
-  beginDeletion: (node: Node) => void;
+  beginDeletion: (node: Node) => boolean;
   // settleDeletion records a finished request; a failed one (error set) is
   // dropped from deletions so its item is drawn normally again. Once no
   // request is running it returns the errors of the whole batch, otherwise
@@ -198,6 +197,7 @@ export function useGduModelState() {
   // is reloaded on the next navigation.
   const staleRef = useRef(false);
   const deletionsRef = useLatest(deletions);
+  const pendingDeletePathsRef = useRef<Set<string>>(new Set());
   const [reloadKey, setReloadKey] = useState(0);
   const deletionErrorsRef = useRef<string[]>([]);
   const [skipDeleteConfirm, setSkipDeleteConfirmState] = useState<DeleteMode | null>(() => {
@@ -205,18 +205,30 @@ export function useGduModelState() {
     return mode === 'trash' || mode === 'permanent' ? mode : null;
   });
 
-  // Tracks the latest currentPath so an in-flight refreshNode() call (e.g.
-  // one started before a breadcrumb navigation) can tell its result is
-  // stale once it resolves, instead of unconditionally overwriting nodeResp
-  // with data for a directory the user has since navigated away from.
-  const currentPathRef = useLatest(currentPath);
-
-  // Initial status + live updates over SSE.
+  // Initial status + live updates over SSE. Ignore the HTTP response if the
+  // component unmounted or SSE has already delivered a newer status.
   useEffect(() => {
+    let cancelled = false;
+    let receivedSSE = false;
+    const unsubscribe = subscribeStatus((next) => {
+      receivedSSE = true;
+      setStatus(next);
+    });
     fetchStatus()
-      .then(setStatus)
-      .catch((err: unknown) => setConnectError(err instanceof Error ? err.message : String(err)));
-    return subscribeStatus(setStatus);
+      .then((next) => {
+        if (!cancelled && !receivedSSE) {
+          setStatus(next);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled && !receivedSSE) {
+          setConnectError(err instanceof Error ? err.message : String(err));
+        }
+      });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   // Adopt the display default for size metric once, from the server flags.
@@ -288,8 +300,8 @@ export function useGduModelState() {
   const useSIPrefix = status?.useSIPrefix ?? false;
   const children = nodeResp?.children ?? [];
 
-  const { total } = useMemo(
-    () => computeSlices(children, effectiveApparent),
+  const total = useMemo(
+    () => children.reduce((acc, n) => acc + metricValue(n, effectiveApparent), 0),
     [children, effectiveApparent],
   );
   const colorMap = useMemo(
@@ -328,14 +340,25 @@ export function useGduModelState() {
     setHoveredPath(null);
   }, [deletionsRef]);
 
-  const beginDeletion = useCallback((node: Node) => {
-    inFlightRef.current += 1;
-    staleRef.current = true;
-    setDeletionsInFlight(inFlightRef.current);
-    setDeletions((prev) => new Map(prev).set(node.path, { state: 'pending', node }));
-  }, []);
+  const beginDeletion = useCallback(
+    (node: Node): boolean => {
+      if (
+        pendingDeletePathsRef.current.has(node.path) ||
+        (deletionsRef.current && deletionStateOf(deletionsRef.current, node.path))
+      ) {
+        return false;
+      }
+      pendingDeletePathsRef.current.add(node.path);
+      inFlightRef.current += 1;
+      setDeletionsInFlight(inFlightRef.current);
+      setDeletions((prev) => new Map(prev).set(node.path, { state: 'pending', node }));
+      return true;
+    },
+    [deletionsRef],
+  );
 
   const settleDeletion = useCallback((path: string, error: string | null) => {
+    pendingDeletePathsRef.current.delete(path);
     inFlightRef.current = Math.max(inFlightRef.current - 1, 0);
     setDeletionsInFlight(inFlightRef.current);
     setDeletions((prev) => {
@@ -350,8 +373,7 @@ export function useGduModelState() {
     });
     if (error === null) {
       staleRef.current = true;
-    }
-    if (error !== null) {
+    } else {
       deletionErrorsRef.current.push(error);
     }
     if (inFlightRef.current > 0) {
@@ -380,19 +402,6 @@ export function useGduModelState() {
   const toggleApparent = useCallback(() => {
     setApparent((a) => !(a ?? status?.showApparentSize ?? false));
   }, [status?.showApparentSize]);
-
-  const refreshNode = useCallback(async () => {
-    if (currentPath === null) {
-      throw new Error('no current path');
-    }
-    const path = currentPath;
-    const resp = await fetchNode(path, sort, order);
-    if (currentPathRef.current === path) {
-      setNodeResp(resp);
-      setLoadError(null);
-    }
-    return resp;
-  }, [currentPath, sort, order]);
 
   const setTree = useCallback((path: string, root: TreeNode | null) => {
     setTreePath(path);
@@ -429,7 +438,6 @@ export function useGduModelState() {
     setLoadError,
     handleSelect,
     navigateToPath,
-    refreshNode,
     showHelp,
     setShowHelp,
     treeRoot,
