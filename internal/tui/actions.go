@@ -377,6 +377,11 @@ func (ui *UI) exportAnalysis() {
 	ui.pages.AddPage("exporting", flex, true, true)
 
 	go func() {
+		if ui.done != nil {
+			defer func() {
+				ui.done <- struct{}{}
+			}()
+		}
 		var err error
 		defer ui.app.QueueUpdateDraw(func() {
 			ui.pages.RemovePage("exporting")
@@ -384,11 +389,6 @@ func (ui *UI) exportAnalysis() {
 				ui.app.SetFocus(ui.table)
 			}
 		})
-		if ui.done != nil {
-			defer func() {
-				ui.done <- struct{}{}
-			}()
-		}
 
 		var buff bytes.Buffer
 
@@ -398,36 +398,29 @@ func (ui *UI) exportAnalysis() {
 		buff.Write([]byte(strconv.FormatInt(time.Now().Unix(), 10)))
 		buff.Write([]byte("},\n"))
 
-		file, err := os.Create(ui.exportName)
-		if err != nil {
-			ui.showErrFromGo("Error creating file", err)
-			return
-		}
-		closed := false
-		defer func() {
-			if !closed {
-				if closeErr := file.Close(); closeErr != nil {
-					slog.Warn("closing export file", "err", closeErr)
-				}
-			}
-		}()
 		if err = ui.exportTree(&buff); err != nil {
 			ui.showErrFromGo("Error encoding JSON", err)
 			return
 		}
 
-		if _, err = buff.Write([]byte("]\n")); err != nil {
-			ui.showErrFromGo("Error writing to buffer", err)
+		buff.WriteString("]\n")
+
+		file, err := os.Create(ui.exportName)
+		if err != nil {
+			ui.showErrFromGo("Error creating file", err)
 			return
 		}
-		if _, err = buff.WriteTo(file); err != nil {
+		_, err = buff.WriteTo(file)
+		closeErr := file.Close()
+		if err != nil {
+			if closeErr != nil {
+				slog.Warn("closing export file", "err", closeErr)
+			}
 			ui.showErrFromGo("Error writing to file", err)
 			return
 		}
-		closed = true
-		if err = file.Close(); err != nil {
+		if err = closeErr; err != nil {
 			ui.showErrFromGo("Error closing file", err)
-			return
 		}
 	}()
 }
