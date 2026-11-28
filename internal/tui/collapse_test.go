@@ -288,7 +288,7 @@ func TestCollapsedPathIntegration(t *testing.T) {
 	ui.session.SetRoot(topDir)
 	ui.topDirPath = "/test"
 	ui.currentDirPath = "/test"
-	ui.setCollapsePath(true)
+	ui.collapsePath = true
 
 	// Test that showDir properly handles collapsed paths
 	ui.showDir()

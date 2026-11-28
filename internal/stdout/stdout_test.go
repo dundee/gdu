@@ -622,11 +622,6 @@ func TestReadAnalysisWithDepth(t *testing.T) {
 	assert.NotContains(t, out, "/home/gdu/app/app.go")
 }
 
-func TestMaxInt(t *testing.T) {
-	assert.Equal(t, 5, maxInt(2, 5))
-	assert.Equal(t, 4, maxInt(4, 2))
-}
-
 func TestFormatSize(t *testing.T) {
 	output := bytes.NewBuffer(make([]byte, 10))
 

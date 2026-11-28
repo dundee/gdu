@@ -68,7 +68,7 @@ func TestDeviceSelected(t *testing.T) {
 		&config.Settings{Display: config.Display{Colors: true, ApparentSize: true, RelativeSize: true}})
 	ui.Analyzer = &testanalyze.MockedAnalyzer{}
 	ui.done = make(chan struct{})
-	ui.setOldSizeBar()
+	ui.useOldSizeBar = true
 	err := ui.ListDevices(getDevicesInfoMock())
 
 	assert.Nil(t, err)
@@ -98,7 +98,7 @@ func TestNilDeviceSelected(t *testing.T) {
 		&config.Settings{Display: config.Display{Colors: true, ApparentSize: true, RelativeSize: true}})
 	ui.Analyzer = &testanalyze.MockedAnalyzer{}
 	ui.done = make(chan struct{})
-	ui.setOldSizeBar()
+	ui.useOldSizeBar = true
 
 	ui.deviceItemSelected(1, 0)
 
@@ -152,7 +152,7 @@ func TestEscDuringScanShowsPartialResults(t *testing.T) {
 	app := testapp.CreateMockedApp(false)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{Colors: true, ApparentSize: true}})
 	// Ctrl+C is configured to quit, so Esc is the only way to keep results
-	ui.setCtrlCQuits()
+	ui.ctrlCQuits = true
 	analyzer := &blockingAnalyzer{started: make(chan struct{})}
 	ui.Analyzer = analyzer
 	ui.done = make(chan struct{})
@@ -361,10 +361,10 @@ func TestChangeCwd(t *testing.T) {
 	cwd := ""
 
 	opt := func(ui *UI) {
-		ui.setChangeCwdFn(func(p string) error {
+		ui.changeCwdFn = func(p string) error {
 			cwd = p
 			return nil
-		})
+		}
 	}
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
@@ -397,10 +397,10 @@ func TestChangeCwdWithErr(t *testing.T) {
 	cwd := ""
 
 	opt := func(ui *UI) {
-		ui.setChangeCwdFn(func(p string) error {
+		ui.changeCwdFn = func(p string) error {
 			cwd = p
 			return errors.New("failed")
-		})
+		}
 	}
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})

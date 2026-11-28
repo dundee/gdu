@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"runtime"
@@ -226,7 +227,14 @@ func (ui *UI) showInfo() {
 
 	var content, numberColor string
 	row, column := ui.table.GetSelection()
-	selectedFile := ui.table.GetCell(row, column).GetReference().(fs.Item)
+	cell := ui.table.GetCell(row, column)
+	if cell == nil {
+		return
+	}
+	selectedFile, ok := cell.GetReference().(fs.Item)
+	if !ok || selectedFile == nil {
+		return
+	}
 
 	if ui.UseColors {
 		numberColor = fmt.Sprintf(
@@ -399,8 +407,14 @@ func (ui *UI) exportAnalysis() {
 			ui.showErrFromGo("Error creating file", err)
 			return
 		}
-		defer file.Close()
-
+		closed := false
+		defer func() {
+			if !closed {
+				if closeErr := file.Close(); closeErr != nil {
+					slog.Warn("closing export file", "err", closeErr)
+				}
+			}
+		}()
 		if err = ui.exportTree(&buff); err != nil {
 			ui.showErrFromGo("Error encoding JSON", err)
 			return
@@ -412,6 +426,11 @@ func (ui *UI) exportAnalysis() {
 		}
 		if _, err = buff.WriteTo(file); err != nil {
 			ui.showErrFromGo("Error writing to file", err)
+			return
+		}
+		closed = true
+		if err = file.Close(); err != nil {
+			ui.showErrFromGo("Error closing file", err)
 			return
 		}
 	}()

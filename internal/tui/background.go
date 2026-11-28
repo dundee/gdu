@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"path/filepath"
+
 	"github.com/dundee/gdu/v6/pkg/fs"
 	"github.com/rivo/tview"
 )
@@ -48,7 +50,7 @@ func (ui *UI) deleteItem(job deleteQueueItem) {
 
 	dirPath := target.dir.GetPath()
 	ui.app.QueueUpdateDraw(func() {
-		if ui.currentDir == nil || ui.currentDir.GetPath() != dirPath {
+		if !ui.dirVisible(dirPath) {
 			return
 		}
 		row, _ := ui.table.GetSelection()
@@ -60,6 +62,21 @@ func (ui *UI) deleteItem(job deleteQueueItem) {
 	if ui.done != nil {
 		ui.done <- struct{}{}
 	}
+}
+
+func (ui *UI) dirVisible(dirPath string) bool {
+	if ui.currentDir == nil {
+		return false
+	}
+	curPath := ui.currentDir.GetPath()
+	if curPath == dirPath {
+		return true
+	}
+	if !ui.collapsePath {
+		return false
+	}
+	rel, err := filepath.Rel(curPath, dirPath)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 func (ui *UI) increaseActiveWorkers() {

@@ -100,22 +100,8 @@ func TestStopScanHint(t *testing.T) {
 	assert.Equal(t, "Press Esc or Ctrl+C to stop scanning and keep results", ui.stopScanHint())
 
 	// Ctrl+C quits, so it must not be advertised as the way to keep results
-	ui.setCtrlCQuits()
+	ui.ctrlCQuits = true
 	assert.Equal(t, "Press Esc to stop scanning and keep results", ui.stopScanHint())
-}
-
-func TestSetShowDiskProgressBar(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
-
-	ui.setShowDiskProgressBar(true)
-	assert.True(t, ui.showDiskProgressBar)
-
-	ui.setShowDiskProgressBar(false)
-	assert.False(t, ui.showDiskProgressBar)
 }
 
 func TestDeviceSelectedSetsCurrentDeviceSize(t *testing.T) {
@@ -418,7 +404,7 @@ func TestDeleteSelectedInParallel(t *testing.T) {
 
 	ui := getAnalyzedPathMockedApp(t, false, true, false)
 	ui.done = make(chan struct{})
-	ui.setDeleteInParallel()
+	ui.deleteInParallel = true
 
 	assert.Equal(t, 1, ui.table.GetRowCount())
 
@@ -494,7 +480,7 @@ func TestDeleteSelectedInBackgroundAndParallel(t *testing.T) {
 	ui.newDeleter = fakeDeleter(testanalyze.ItemFromDirWithSleep)
 	ui.done = make(chan struct{})
 	ui.setDeleteInBackground()
-	ui.setDeleteInParallel()
+	ui.deleteInParallel = true
 
 	assert.Equal(t, 1, ui.table.GetRowCount())
 
@@ -732,7 +718,7 @@ func TestDeleteMarkedInBackgroundWithStorageAndParallel(t *testing.T) {
 	ui := getAnalyzedPathMockedApp(t, false, true, false)
 	ui.Analyzer = (badger.CreateAnalyzer("/tmp/badger"))
 	ui.setDeleteInBackground()
-	ui.setDeleteInParallel()
+	ui.deleteInParallel = true
 
 	assert.Equal(t, 1, ui.table.GetRowCount())
 
@@ -804,11 +790,6 @@ func TestShowErrBW(t *testing.T) {
 	assert.True(t, ui.pages.HasPage("error"))
 }
 
-func TestMin(t *testing.T) {
-	assert.Equal(t, 2, min(2, 5))
-	assert.Equal(t, 3, min(4, 3))
-}
-
 func TestSetStyles(t *testing.T) {
 	simScreen := testapp.CreateSimScreen()
 	defer simScreen.Fini()
@@ -816,143 +797,36 @@ func TestSetStyles(t *testing.T) {
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{
 		Display: config.Display{ApparentSize: true},
-		TUI:     config.TUI{Style: config.Style{HeaderHidden: true}},
+		TUI: config.TUI{Style: config.Style{
+			SelectedRowBackground: "red",
+			SelectedRowText:       "red",
+			MarkedText:            "red",
+			MarkedBackground:      "red",
+			FooterText:            "red",
+			FooterBackground:      "red",
+			FooterNumber:          "red",
+			HeaderText:            "red",
+			HeaderBackground:      "red",
+			HeaderHidden:          true,
+			ResultRowDirectory:    "red",
+			ResultRowNumber:       "red",
+			CurrentItemNameMaxLen: 5,
+		}},
 	})
 
-	ui.setSelectedBackgroundColor(tcell.ColorRed)
-	ui.setSelectedTextColor(tcell.ColorRed)
-	ui.setMarkedTextColor(tcell.ColorRed)
-	ui.setMarkedBackgroundColor(tcell.ColorRed)
-	ui.setFooterTextColor("red")
-	ui.setFooterBackgroundColor("red")
-	ui.setFooterNumberColor("red")
-	ui.setHeaderTextColor("red")
-	ui.setHeaderBackgroundColor("red")
-	ui.setResultRowDirectoryColor("red")
-	ui.setResultRowNumberColor("red")
-
-	assert.Equal(t, ui.selectedBackgroundColor, tcell.ColorRed)
-	assert.Equal(t, ui.selectedTextColor, tcell.ColorRed)
-	assert.Equal(t, ui.markedTextColor, tcell.ColorRed)
-	assert.Equal(t, ui.markedBackgroundColor, tcell.ColorRed)
-	assert.Equal(t, ui.footerTextColor, "red")
-	assert.Equal(t, ui.footerBackgroundColor, "red")
-	assert.Equal(t, ui.footerNumberColor, "red")
-	assert.Equal(t, ui.headerTextColor, "red")
-	assert.Equal(t, ui.headerBackgroundColor, "red")
-	assert.Equal(t, ui.headerHidden, true)
-	assert.Equal(t, ui.resultRow.DirectoryColor, "red")
-	assert.Equal(t, ui.resultRow.NumberColor, "red")
-}
-
-func TestSetCurrentItemNameMaxLen(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	ui.setCurrentItemNameMaxLen(5)
-
-	assert.Equal(t, ui.currentItemNameMaxLen, 5)
-}
-
-func TestUseOldSizeBar(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	ui.setOldSizeBar()
-
-	assert.Equal(t, ui.useOldSizeBar, true)
-}
-
-func TestSetShowBarPercentage(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	ui.setShowBarPercentage()
-
-	assert.Equal(t, ui.showBarPercentage, true)
-}
-
-func TestSetShowItemCount(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	ui.setShowItemCount()
-
-	assert.Equal(t, ui.showItemCount, true)
-}
-
-func TestSetShowItemCountBar(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	assert.Equal(t, ui.showItemCountBar, false)
-
-	ui.setShowItemCountBar()
-
-	assert.Equal(t, ui.showItemCountBar, true)
-}
-
-func TestSetShowMTime(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	ui.setShowMTime()
-
-	assert.Equal(t, ui.showMtime, true)
-}
-
-func TestNoDelete(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	ui.setNoDelete()
-
-	assert.Equal(t, ui.noDelete, true)
-}
-
-func TestNoSpawnShell(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	ui.setNoSpawnShell()
-
-	assert.Equal(t, ui.noSpawnShell, true)
-}
-
-func TestNoViewFile(t *testing.T) {
-	simScreen := testapp.CreateSimScreen()
-	defer simScreen.Fini()
-
-	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
-
-	ui.setNoViewFile()
-
-	assert.Equal(t, ui.noViewFile, true)
+	assert.Equal(t, tcell.ColorRed, ui.selectedBackgroundColor)
+	assert.Equal(t, tcell.ColorRed, ui.selectedTextColor)
+	assert.Equal(t, tcell.ColorRed, ui.markedTextColor)
+	assert.Equal(t, tcell.ColorRed, ui.markedBackgroundColor)
+	assert.Equal(t, "red", ui.footerTextColor)
+	assert.Equal(t, "red", ui.footerBackgroundColor)
+	assert.Equal(t, "red", ui.footerNumberColor)
+	assert.Equal(t, "red", ui.headerTextColor)
+	assert.Equal(t, "red", ui.headerBackgroundColor)
+	assert.True(t, ui.headerHidden)
+	assert.Equal(t, "red", ui.resultRow.DirectoryColor)
+	assert.Equal(t, "red", ui.resultRow.NumberColor)
+	assert.Equal(t, 5, ui.currentItemNameMaxLen)
 }
 
 // screenText returns the rendered contents of the simulated screen as a single
@@ -1258,4 +1132,24 @@ func TestCreateUIAppliesSettings(t *testing.T) {
 	assert.Equal(t, "green", ui.resultRow.NumberColor)
 	assert.Equal(t, 30, ui.currentItemNameMaxLen)
 	assert.True(t, ui.useOldSizeBar && ui.showBarPercentage && ui.showItemCountBar && ui.showDiskProgressBar)
+}
+
+func TestShowInfoOnEmptyDirDoesNotPanic(t *testing.T) {
+	emptyDir := t.TempDir()
+	simScreen := testapp.CreateSimScreen()
+	defer simScreen.Fini()
+
+	ui := CreateUI(testapp.CreateMockedApp(true), simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
+	ui.done = make(chan struct{})
+	err := ui.AnalyzePath(emptyDir, nil)
+	require.NoError(t, err)
+	<-ui.done
+	for _, f := range ui.app.(*testapp.MockedApp).GetUpdateDraws() {
+		f()
+	}
+
+	assert.NotPanics(t, func() {
+		ui.showInfo()
+	})
+	assert.False(t, ui.pages.HasPage("info"))
 }

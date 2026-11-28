@@ -388,7 +388,7 @@ func TestQuitImmediateWhenConfirmDisabled(t *testing.T) {
 	defer fin()
 
 	ui := analyzedUI(t, &bytes.Buffer{})
-	ui.setConfirmQuit(false)
+	ui.confirmQuit = false
 	ui.scanDuration = 10 * time.Second
 
 	key := ui.keyPressed(tcell.NewEventKey(tcell.KeyRune, 'q', 0))
@@ -603,7 +603,7 @@ func TestEscStopsScanEvenWhenCtrlCQuits(t *testing.T) {
 	defer fin()
 
 	ui := analyzedUI(t, &bytes.Buffer{})
-	ui.setCtrlCQuits()
+	ui.ctrlCQuits = true
 	ui.progress = tview.NewTextView()
 	scan := fakeRunningScan(ui)
 	ui.pages.AddPage("progress", ui.progress, true, true)
@@ -621,7 +621,7 @@ func TestCtrlCQuitsDuringScanWhenConfigured(t *testing.T) {
 
 	buff := &bytes.Buffer{}
 	ui := analyzedUI(t, buff)
-	ui.setCtrlCQuits()
+	ui.ctrlCQuits = true
 	ui.progress = tview.NewTextView()
 	scan := fakeRunningScan(ui)
 	ui.scanStart = time.Now().Add(-10 * time.Second)
@@ -645,7 +645,7 @@ func TestSignalCtrlCQuitsDuringScanWhenConfigured(t *testing.T) {
 	defer fin()
 
 	ui := analyzedUI(t, &bytes.Buffer{})
-	ui.setCtrlCQuits()
+	ui.ctrlCQuits = true
 	ui.progress = tview.NewTextView()
 	scan := fakeRunningScan(ui)
 	ui.pages.AddPage("progress", ui.progress, true, true)
@@ -778,7 +778,7 @@ func TestSpawnShellWithConfiguredShell(t *testing.T) {
 		executed = argv0
 		return nil
 	}
-	ui.setShellBin("/custom/shell")
+	ui.shellBin = "/custom/shell"
 
 	ui.done = make(chan struct{})
 	err := ui.AnalyzePath("test_dir", nil)
@@ -892,7 +892,7 @@ func TestSpawnShellWithNoSpawnShell(t *testing.T) {
 		f()
 	}
 
-	ui.setNoSpawnShell()
+	ui.noSpawnShell = true
 	key := ui.keyPressed(tcell.NewEventKey(tcell.KeyRune, 'b', 0))
 	assert.Nil(t, key)
 	assert.False(t, called)
@@ -918,7 +918,7 @@ func TestOpenItemWithNoSpawnShell(t *testing.T) {
 		f()
 	}
 
-	ui.setNoSpawnShell()
+	ui.noSpawnShell = true
 	key := ui.keyPressed(tcell.NewEventKey(tcell.KeyRune, 'o', 0))
 	assert.Nil(t, key)
 }
@@ -1095,7 +1095,7 @@ func TestMoveToTrashWithNoDelete(t *testing.T) {
 
 	ui.table.Select(0, 0)
 
-	ui.setNoDelete()
+	ui.noDelete = true
 	ui.keyPressed(tcell.NewEventKey(tcell.KeyRune, 'D', 0))
 
 	assert.Nil(t, trashed)
@@ -1126,7 +1126,7 @@ func TestDeleteWithNoDelete(t *testing.T) {
 
 	ui.table.Select(0, 0)
 
-	ui.setNoDelete()
+	ui.noDelete = true
 	ui.keyPressed(tcell.NewEventKey(tcell.KeyRune, 'd', 0))
 
 	assert.DirExists(t, "test_dir/nested")
@@ -1764,7 +1764,7 @@ func TestShowFileWithNoViewFile(t *testing.T) {
 		f()
 	}
 
-	ui.setNoViewFile()
+	ui.noViewFile = true
 	ui.table.Select(0, 0)
 	ui.keyPressed(tcell.NewEventKey(tcell.KeyRight, 'l', 0))
 	ui.table.Select(2, 0)

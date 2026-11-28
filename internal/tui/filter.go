@@ -21,104 +21,65 @@ func (ui *UI) rebuildFooter() {
 	ui.footer.AddItem(ui.footerLabel, 0, 5, false)
 }
 
-func (ui *UI) hideFilterInput() {
-	ui.filterValue = ""
+func (ui *UI) hideFilter(input **tview.InputField, value *string, active *bool) {
+	*value = ""
 	ui.markedItems = make(map[fs.Item]struct{})
-	ui.filteringInput = nil
-	ui.filtering = false
+	*input = nil
+	*active = false
 	ui.rebuildFooter()
 	ui.app.SetFocus(ui.table)
+}
+
+func (ui *UI) showFilter(label string, input **tview.InputField, value *string, active *bool, hide func()) {
+	if ui.currentDir == nil {
+		return
+	}
+
+	if *input == nil {
+		ui.markedItems = make(map[fs.Item]struct{})
+
+		field := tview.NewInputField()
+		field.SetLabel(label)
+		if !ui.UseColors {
+			field.SetFieldBackgroundColor(tcell.NewRGBColor(100, 100, 100))
+			field.SetFieldTextColor(tcell.NewRGBColor(255, 255, 255))
+		}
+		field.SetChangedFunc(func(text string) {
+			*value = text
+			ui.markedItems = make(map[fs.Item]struct{})
+			ui.showDir()
+		})
+		field.SetDoneFunc(func(key tcell.Key) {
+			if key == tcell.KeyESC {
+				hide()
+				ui.showDir()
+			} else {
+				ui.app.SetFocus(ui.table)
+				*active = false
+			}
+		})
+
+		*input = field
+		ui.rebuildFooter()
+	}
+	ui.app.SetFocus(*input)
+	*active = true
+}
+
+func (ui *UI) hideFilterInput() {
+	ui.hideFilter(&ui.filteringInput, &ui.filterValue, &ui.filtering)
 }
 
 func (ui *UI) showFilterInput() {
-	if ui.currentDir == nil {
-		return
-	}
-
-	if ui.filteringInput == nil {
-		ui.markedItems = make(map[fs.Item]struct{})
-
-		ui.filteringInput = tview.NewInputField()
-		ui.filteringInput.SetLabel("Name: ")
-
-		if !ui.UseColors {
-			ui.filteringInput.SetFieldBackgroundColor(
-				tcell.NewRGBColor(100, 100, 100),
-			)
-			ui.filteringInput.SetFieldTextColor(
-				tcell.NewRGBColor(255, 255, 255),
-			)
-		}
-
-		ui.filteringInput.SetChangedFunc(func(text string) {
-			ui.filterValue = text
-			ui.markedItems = make(map[fs.Item]struct{})
-			ui.showDir()
-		})
-		ui.filteringInput.SetDoneFunc(func(key tcell.Key) {
-			if key == tcell.KeyESC {
-				ui.hideFilterInput()
-				ui.showDir()
-			} else {
-				ui.app.SetFocus(ui.table)
-				ui.filtering = false
-			}
-		})
-
-		ui.rebuildFooter()
-	}
-	ui.app.SetFocus(ui.filteringInput)
-	ui.filtering = true
+	ui.showFilter("Name: ", &ui.filteringInput, &ui.filterValue, &ui.filtering, ui.hideFilterInput)
 }
 
 func (ui *UI) hideTypeFilterInput() {
-	ui.typeFilterValue = ""
-	ui.markedItems = make(map[fs.Item]struct{})
-	ui.typeFilteringInput = nil
-	ui.typeFiltering = false
-	ui.rebuildFooter()
-	ui.app.SetFocus(ui.table)
+	ui.hideFilter(&ui.typeFilteringInput, &ui.typeFilterValue, &ui.typeFiltering)
 }
 
 func (ui *UI) showTypeFilterInput() {
-	if ui.currentDir == nil {
-		return
-	}
-
-	if ui.typeFilteringInput == nil {
-		ui.markedItems = make(map[fs.Item]struct{})
-
-		ui.typeFilteringInput = tview.NewInputField()
-		ui.typeFilteringInput.SetLabel("Type: ")
-
-		if !ui.UseColors {
-			ui.typeFilteringInput.SetFieldBackgroundColor(
-				tcell.NewRGBColor(100, 100, 100),
-			)
-			ui.typeFilteringInput.SetFieldTextColor(
-				tcell.NewRGBColor(255, 255, 255),
-			)
-		}
-
-		ui.typeFilteringInput.SetChangedFunc(func(text string) {
-			ui.typeFilterValue = text
-			ui.markedItems = make(map[fs.Item]struct{})
-			ui.showDir()
-		})
-		ui.typeFilteringInput.SetDoneFunc(func(key tcell.Key) {
-			if key == tcell.KeyESC {
-				ui.hideTypeFilterInput()
-				ui.showDir()
-			} else {
-				ui.app.SetFocus(ui.table)
-				ui.typeFiltering = false
-			}
-		})
-
-		ui.rebuildFooter()
-	}
-	ui.app.SetFocus(ui.typeFilteringInput)
-	ui.typeFiltering = true
+	ui.showFilter("Type: ", &ui.typeFilteringInput, &ui.typeFilterValue, &ui.typeFiltering, ui.hideTypeFilterInput)
 }
 
 // matchesTypeFilter returns true if the file name matches the type filter.

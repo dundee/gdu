@@ -72,7 +72,7 @@ func TestDoubleClickNoViewFile(t *testing.T) {
 
 	ui.keyPressed(tcell.NewEventKey(tcell.KeyRight, 'l', 0))
 	ui.table.Select(2, 0)
-	ui.setNoViewFile()
+	ui.noViewFile = true
 	previousHeaderText := ui.header.GetText(false)
 
 	ui.onMouse(tcell.NewEventMouse(0, 0, 0, 0), tview.MouseLeftDoubleClick)
