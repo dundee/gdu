@@ -1015,6 +1015,49 @@ func TestSqliteAnalyzerProgress(t *testing.T) {
 	<-done
 }
 
+func TestSqliteReplaceEntryUpdatesFileAndAncestors(t *testing.T) {
+	rootPath := t.TempDir()
+	filePath := filepath.Join(rootPath, "data.bin")
+	require.NoError(t, os.WriteFile(filePath, []byte("hello world"), 0o600))
+
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	analyzer, err := createSqliteAnalyzer(dbPath)
+	require.NoError(t, err)
+	defer analyzer.storage.Close()
+
+	root := analyzer.AnalyzeDir(context.Background(), rootPath, Options{})
+	origCount := root.GetItemCount()
+	origSize := root.GetSize()
+	origUsage := root.GetUsage()
+
+	var target fs.Item
+	for item := range root.GetFiles(fs.SortByName, fs.SortAsc) {
+		if item.GetName() == "data.bin" {
+			target = item
+		}
+	}
+	require.NotNil(t, target)
+	oldSize := target.GetSize()
+	oldUsage := target.GetUsage()
+
+	err = ReplaceEntry(root, target, &File{Name: target.GetName(), Flag: target.GetFlag()})
+	require.NoError(t, err)
+
+	assert.Equal(t, origCount, root.GetItemCount())
+	assert.Equal(t, origSize-oldSize, root.GetSize())
+	assert.Equal(t, origUsage-oldUsage, root.GetUsage())
+
+	var after fs.Item
+	for item := range root.GetFiles(fs.SortByName, fs.SortAsc) {
+		if item.GetName() == "data.bin" {
+			after = item
+		}
+	}
+	require.NotNil(t, after, "replaced file must remain in SQLite")
+	assert.Equal(t, int64(0), after.GetSize())
+	assert.Equal(t, int64(0), after.GetUsage())
+}
+
 func BenchmarkSqliteAnalyzeDir(b *testing.B) {
 	fin := testdir.CreateTestDir()
 	defer fin()

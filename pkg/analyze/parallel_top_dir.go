@@ -2,12 +2,9 @@ package analyze
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"sync"
 )
-
-var pathSep = string(os.PathSeparator)
 
 var _ Analyzer = (*TopDirAnalyzer)(nil)
 

@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"archive/zip"
-	"io"
 	"math"
 	"os"
 	"path"
@@ -35,12 +34,6 @@ func (zf *ZipFile) GetType() string {
 	return "ZipFile"
 }
 
-// EncodeJSON encodes zip file to JSON
-func (zf *ZipFile) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttributes) error {
-	// Use the embedded File's EncodeJSON method
-	return zf.File.EncodeJSON(writer, topLevel, attributes)
-}
-
 // itemStats returns the totals of the directory, computed when the archive
 // was opened (see finishArchive)
 func (zd *ZipDir) itemStats(*fs.HardLinks, bool) (itemCount, size, usage int64) {
@@ -50,17 +43,6 @@ func (zd *ZipDir) itemStats(*fs.HardLinks, bool) (itemCount, size, usage int64) 
 // GetType returns type of zip directory
 func (zd *ZipDir) GetType() string {
 	return "ZipDirectory"
-}
-
-// IsDir returns true for ZipDir
-func (zd *ZipDir) IsDir() bool {
-	return true
-}
-
-// EncodeJSON encodes zip directory to JSON
-func (zd *ZipDir) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttributes) error {
-	// Use the embedded Dir's EncodeJSON method
-	return zd.Dir.EncodeJSON(writer, topLevel, attributes)
 }
 
 // GetPath returns the virtual path for zip directory

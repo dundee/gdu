@@ -353,13 +353,6 @@ func (f *StoredDir) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JS
 	return copied.Dir.EncodeJSON(writer, topLevel, attributes)
 }
 
-// copyFiles returns a copy of files so callers cannot mutate the slice.
-func copyFiles(files fs.Files) fs.Files {
-	result := make(fs.Files, len(files))
-	copy(result, files)
-	return result
-}
-
 // AddFile adds item to the directory and stores the directory.
 func (f *StoredDir) AddFile(item fs.Item) {
 	f.Files = append(f.Files, item)
@@ -424,12 +417,11 @@ func (f *StoredDir) updateStats(links *fs.HardLinks, filteringFiles bool) {
 		return
 	}
 
-	files := copyFiles(f.Files)
 	curMtime := f.Mtime
 	curFlag := f.Flag
 	dev := f.Dev
 
-	totals, mtime, flag := aggregateDirEntries(files, curMtime, curFlag, dev, links, filteringFiles)
+	totals, mtime, flag := aggregateDirEntries(f.Files, curMtime, curFlag, dev, links, filteringFiles)
 
 	f.Mtime = mtime
 	f.Flag = flag

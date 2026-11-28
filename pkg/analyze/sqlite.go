@@ -3,8 +3,8 @@ package analyze
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"log/slog"
@@ -102,9 +102,7 @@ func (s *SqliteStorage) BeginBulkInsert() error {
 	if err != nil {
 		return err
 	}
-	s.tx = tx
-
-	s.insertStmt, err = tx.Prepare(
+	insertStmt, err := tx.Prepare(
 		`INSERT INTO items (parent_id, name, is_dir, size, usage, mtime, item_count, mli, flag)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	)
@@ -116,18 +114,22 @@ func (s *SqliteStorage) BeginBulkInsert() error {
 		return err
 	}
 
-	s.updateStmt, err = tx.Prepare(
+	updateStmt, err := tx.Prepare(
 		`UPDATE items SET size = ?, usage = ?, item_count = ?, mtime = ?, flag = ? WHERE id = ?`,
 	)
 	if err != nil {
-		s.insertStmt.Close()
-		rollbackErr := tx.Rollback()
-		if rollbackErr != nil {
+		if closeErr := insertStmt.Close(); closeErr != nil {
+			slog.Error("closing insert statement", "err", closeErr)
+		}
+		if rollbackErr := tx.Rollback(); rollbackErr != nil {
 			slog.Error("rolling back transaction", "err", rollbackErr)
 		}
 		return err
 	}
 
+	s.tx = tx
+	s.insertStmt = insertStmt
+	s.updateStmt = updateStmt
 	return nil
 }
 
@@ -262,8 +264,7 @@ func (s *SqliteStorage) deleteItemTree(tx *sql.Tx, id int64) error {
 	return err
 }
 
-// RemoveItemAndUpdateStats removes an item and updates all its ancestors' stats in the database
-func (s *SqliteStorage) RemoveItemAndUpdateStats(id, size, usage, itemCount int64) error {
+func (s *SqliteStorage) withTx(fn func(*sql.Tx) error) error {
 	s.m.Lock()
 	defer s.m.Unlock()
 
@@ -271,9 +272,17 @@ func (s *SqliteStorage) RemoveItemAndUpdateStats(id, size, usage, itemCount int6
 	if err != nil {
 		return err
 	}
+	if err := fn(tx); err != nil {
+		if rollbackErr := tx.Rollback(); rollbackErr != nil {
+			slog.Error("rolling back transaction", "err", rollbackErr)
+		}
+		return err
+	}
+	return tx.Commit()
+}
 
-	// 1. Update all ancestors using recursive CTE
-	updateAncestorsQuery := `
+func updateAncestors(tx *sql.Tx, id, sizeDelta, usageDelta, itemCountDelta int64) error {
+	const query = `
 	WITH RECURSIVE ancestors(id, parent_id) AS (
 		SELECT parent_id, NULL FROM items WHERE id = ?
 		UNION ALL
@@ -283,25 +292,40 @@ func (s *SqliteStorage) RemoveItemAndUpdateStats(id, size, usage, itemCount int6
 	SET size = size - ?, usage = usage - ?, item_count = item_count - ?
 	WHERE id IN (SELECT id FROM ancestors)
 	`
-	_, err = tx.Exec(updateAncestorsQuery, id, size, usage, itemCount)
-	if err != nil {
-		rollbackErr := tx.Rollback()
-		if rollbackErr != nil {
-			slog.Error("rolling back transaction", "err", rollbackErr)
-		}
-		return err
-	}
+	_, err := tx.Exec(query, id, sizeDelta, usageDelta, itemCountDelta)
+	return err
+}
 
-	// 2. Delete the item and its descendants
-	if err = s.deleteItemTree(tx, id); err != nil {
-		rollbackErr := tx.Rollback()
-		if rollbackErr != nil {
-			slog.Error("rolling back transaction", "err", rollbackErr)
+// RemoveItemAndUpdateStats removes an item and updates all its ancestors' stats in the database
+func (s *SqliteStorage) RemoveItemAndUpdateStats(id, size, usage, itemCount int64) error {
+	return s.withTx(func(tx *sql.Tx) error {
+		if err := updateAncestors(tx, id, size, usage, itemCount); err != nil {
+			return err
 		}
-		return err
-	}
+		return s.deleteItemTree(tx, id)
+	})
+}
 
-	return tx.Commit()
+// replaceItemAndUpdateStats updates one item row and subtracts the given
+// deltas from all of its ancestors in a single transaction.
+func (s *SqliteStorage) replaceItemAndUpdateStats(
+	id int64,
+	name string,
+	size, usage, itemCount int64,
+	mtime time.Time,
+	flag rune,
+	sizeDelta, usageDelta, itemCountDelta int64,
+) error {
+	return s.withTx(func(tx *sql.Tx) error {
+		if err := updateAncestors(tx, id, sizeDelta, usageDelta, itemCountDelta); err != nil {
+			return err
+		}
+		_, err := tx.Exec(
+			`UPDATE items SET name = ?, size = ?, usage = ?, item_count = ?, mtime = ?, flag = ? WHERE id = ?`,
+			name, size, usage, itemCount, mtime.Unix(), string(flag), id,
+		)
+		return err
+	})
 }
 
 // GetChildByName returns a child item by its name and parent ID
@@ -603,16 +627,17 @@ func (i *SqliteItem) GetParent() fs.Item {
 
 // SetParent sets the parent item
 func (i *SqliteItem) SetParent(parent fs.Item) {
+	i.m.Lock()
 	i.parent = parent
+	i.m.Unlock()
 }
 
 // GetParentLocked returns the in-memory parent without hitting the database.
-// Used inside RemoveFile where storage.m is already write-locked.
 func (i *SqliteItem) GetParentLocked() *SqliteItem {
-	if i.parent != nil {
-		return i.parent.(*SqliteItem)
-	}
-	return nil
+	i.m.RLock()
+	parent, _ := i.parent.(*SqliteItem)
+	i.m.RUnlock()
+	return parent
 }
 
 // GetMultiLinkedInode returns the multi-linked inode number
@@ -636,7 +661,7 @@ func (i *SqliteItem) encodeDirJSON(writer io.Writer, topLevel bool, attributes f
 	if topLevel {
 		name = i.GetPath()
 	}
-	if err := addSqliteString(&buff, name); err != nil {
+	if err := addString(&buff, name); err != nil {
 		return err
 	}
 
@@ -692,7 +717,7 @@ func (i *SqliteItem) encodeDirJSON(writer io.Writer, topLevel bool, attributes f
 func (i *SqliteItem) encodeFileJSON(writer io.Writer, attributes fs.JSONAttributes) error {
 	buff := make([]byte, 0, 128)
 	buff = append(buff, []byte(`{"name":`)...)
-	if err := addSqliteString(&buff, i.GetName()); err != nil {
+	if err := addString(&buff, i.GetName()); err != nil {
 		return err
 	}
 	if attributes.Includes("asize") && i.GetSize() > 0 {
@@ -720,15 +745,6 @@ func (i *SqliteItem) encodeFileJSON(writer io.Writer, attributes fs.JSONAttribut
 	if _, err := writer.Write(buff); err != nil {
 		return err
 	}
-	return nil
-}
-
-func addSqliteString(buff *[]byte, val string) error {
-	b, err := json.Marshal(val)
-	if err != nil {
-		return err
-	}
-	*buff = append(*buff, b...)
 	return nil
 }
 
@@ -774,13 +790,60 @@ func (i *SqliteItem) GetFiles(sortBy fs.SortBy, order fs.SortOrder) iter.Seq[fs.
 
 // RemoveFile removes a child file, updating both in-memory stats and the database in one pass.
 func (i *SqliteItem) RemoveFile(item fs.Item) {
-	sqliteItem := item.(*SqliteItem)
+	sqliteItem, ok := item.(*SqliteItem)
+	if !ok {
+		return
+	}
 	size := item.GetSize()
 	usage := item.GetUsage()
 	itemCount := item.GetItemCount()
 
-	// Apply in-memory stats updates for loaded ancestors first,
-	// to avoid double-counting if ancestors are loaded from DB after it's updated.
+	if err := i.storage.RemoveItemAndUpdateStats(sqliteItem.id, size, usage, itemCount); err != nil {
+		slog.Error("removing item", "err", err)
+		return
+	}
+
+	i.subtractAncestorStats(size, usage, itemCount)
+}
+
+func (i *SqliteItem) replaceFile(old, entry fs.Item) error {
+	oldItem, ok := old.(*SqliteItem)
+	if !ok || oldItem.isDir || entry.IsDir() {
+		return fmt.Errorf("replacing %s: %w", old.GetPath(), ErrNotChangeable)
+	}
+	sizeDelta := oldItem.GetSize() - entry.GetSize()
+	usageDelta := oldItem.GetUsage() - entry.GetUsage()
+	itemCountDelta := oldItem.GetItemCount() - entry.GetItemCount()
+
+	if err := i.storage.replaceItemAndUpdateStats(
+		oldItem.id,
+		entry.GetName(),
+		entry.GetSize(),
+		entry.GetUsage(),
+		entry.GetItemCount(),
+		entry.GetMtime(),
+		entry.GetFlag(),
+		sizeDelta,
+		usageDelta,
+		itemCountDelta,
+	); err != nil {
+		return err
+	}
+
+	oldItem.m.Lock()
+	oldItem.name = entry.GetName()
+	oldItem.size = entry.GetSize()
+	oldItem.usage = entry.GetUsage()
+	oldItem.itemCount = entry.GetItemCount()
+	oldItem.mtime = entry.GetMtime()
+	oldItem.flag = entry.GetFlag()
+	oldItem.m.Unlock()
+
+	i.subtractAncestorStats(sizeDelta, usageDelta, itemCountDelta)
+	return nil
+}
+
+func (i *SqliteItem) subtractAncestorStats(size, usage, itemCount int64) {
 	cur := i
 	for {
 		cur.m.Lock()
@@ -794,11 +857,6 @@ func (i *SqliteItem) RemoveFile(item fs.Item) {
 			break
 		}
 		cur = parent
-	}
-
-	if err := i.storage.RemoveItemAndUpdateStats(sqliteItem.id, size, usage, itemCount); err != nil {
-		slog.Error("removing item", "err", err)
-		return
 	}
 }
 

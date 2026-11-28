@@ -3,6 +3,7 @@ package analyze
 import (
 	"io"
 	"iter"
+	"path/filepath"
 	"time"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
@@ -54,7 +55,7 @@ func (d *SimpleDir) IsDir() bool {
 }
 
 func (d *SimpleDir) GetPath() string {
-	return d.BasePath + pathSep + d.Name
+	return filepath.Join(d.BasePath, d.Name)
 }
 
 func (d *SimpleDir) GetFlag() rune               { return d.Flag }
