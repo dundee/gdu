@@ -210,9 +210,10 @@ func writeGitignorePatternPart(expr *strings.Builder, pattern string, i int) int
 	return i + 1
 }
 
-// writeGitignoreClass translates a [...] character class starting at the
-// opening bracket at position i and returns the position right after the
-// class; without a closing bracket the '[' is a literal.
+// writeGitignoreClass translates a [...] character class, which may hold
+// POSIX classes such as [:alpha:], starting at the opening bracket at
+// position i and returns the position right after the class; without a
+// closing bracket the '[' is a literal.
 func writeGitignoreClass(expr *strings.Builder, pattern string, i int) int {
 	j := i + 1
 	if j < len(pattern) && (pattern[j] == '!' || pattern[j] == '^') {
@@ -222,6 +223,14 @@ func writeGitignoreClass(expr *strings.Builder, pattern string, i int) int {
 		j++
 	}
 	for j < len(pattern) && pattern[j] != ']' {
+		// a POSIX class such as [:digit:] holds a ] of its own; the regexp
+		// syntax supports it as it is
+		if strings.HasPrefix(pattern[j:], "[:") {
+			if end := strings.Index(pattern[j+2:], ":]"); end >= 0 {
+				j += end + 4
+				continue
+			}
+		}
 		j++
 	}
 	if j >= len(pattern) {
