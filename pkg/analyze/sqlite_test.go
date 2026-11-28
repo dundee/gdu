@@ -1133,17 +1133,24 @@ func TestSqliteBeginBulkInsertCleansUpOnUpdatePrepareError(t *testing.T) {
 	require.NoError(t, err)
 	defer storage.Close()
 
-	_, err = storage.db.Exec(
-		`DROP TABLE items; CREATE TABLE items (` +
-			`parent_id INTEGER, name TEXT, size INTEGER, usage INTEGER, item_count INTEGER, mtime INTEGER, flag TEXT, is_dir INTEGER)`,
-	)
+	storage.db.SetMaxOpenConns(1)
+	_, err = storage.db.Exec(`ALTER TABLE items RENAME COLUMN id TO old_id`)
 	require.NoError(t, err)
 
-	err = storage.BeginBulkInsert()
-	assert.Error(t, err)
-	assert.Nil(t, storage.tx)
-	assert.Nil(t, storage.insertStmt)
-	assert.Nil(t, storage.updateStmt)
+	require.ErrorContains(t, storage.BeginBulkInsert(), "no such column: id")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	_, err = storage.db.ExecContext(ctx, `ALTER TABLE items RENAME COLUMN old_id TO id`)
+	require.NoError(t, err, "failed bulk insert must release the only connection")
+
+	require.NoError(t, storage.BeginBulkInsert())
+	_, err = storage.InsertItem(nil, "root", true, 100, 100, time.Unix(0, 0), 1, 0, ' ')
+	require.NoError(t, err)
+	require.NoError(t, storage.EndBulkInsert())
+	root, err := storage.GetRootItem()
+	require.NoError(t, err)
+	assert.Equal(t, "root", root.GetName())
 }
 
 func BenchmarkSqliteAnalyzeDir(b *testing.B) {

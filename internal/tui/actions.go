@@ -227,11 +227,7 @@ func (ui *UI) showInfo() {
 
 	var content, numberColor string
 	row, column := ui.table.GetSelection()
-	cell := ui.table.GetCell(row, column)
-	if cell == nil {
-		return
-	}
-	selectedFile, ok := cell.GetReference().(fs.Item)
+	selectedFile, ok := ui.table.GetCell(row, column).GetReference().(fs.Item)
 	if !ok || selectedFile == nil {
 		return
 	}
