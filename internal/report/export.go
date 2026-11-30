@@ -125,6 +125,8 @@ func exportedDir(dir fs.Item) *analyze.Dir {
 
 // exportedFile copies the attributes of a file the export can emit, reading
 // them through the fs.Item interface for the same reason as exportedDir.
+// SharedUsage is outside fs.Item and is copied only from *analyze.File
+// (scans and BadgerDB; SQLite does not retain it).
 func exportedFile(file, parent fs.Item) *analyze.File {
 	copied := &analyze.File{
 		Name:   file.GetName(),
@@ -134,6 +136,9 @@ func exportedFile(file, parent fs.Item) *analyze.File {
 		Mtime:  file.GetMtime(),
 		Mli:    file.GetMultiLinkedInode(),
 		Parent: parent,
+	}
+	if measured, ok := file.(*analyze.File); ok {
+		copied.SharedUsage = measured.SharedUsage
 	}
 	if symlink, ok := file.(fs.SymlinkItem); ok {
 		copied.Symlink = symlink.GetSymlinkTarget()
