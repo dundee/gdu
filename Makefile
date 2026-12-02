@@ -80,7 +80,7 @@ build-all:
 		-ldflags="$(LDFLAGS_RELEASE)" \
 		$(PACKAGE)/$(CMD_GDU)
 
-	GOFLAGS="$(GOFLAGS)" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -ldflags="$(LDFLAGS_RELEASE)" -o dist/gdu_linux_amd64 $(PACKAGE)/$(CMD_GDU)
+	GOFLAGS="-buildmode=pie $(GOFLAGS_RELEASE)" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -ldflags="$(LDFLAGS_RELEASE)" -o dist/gdu_linux_amd64 $(PACKAGE)/$(CMD_GDU)
 	GOFLAGS="$(GOFLAGS_STATIC)" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -ldflags="$(LDFLAGS_RELEASE)" -o dist/gdu_linux_amd64_static $(PACKAGE)/$(CMD_GDU)
 
 	CGO_ENABLED=0 GOOS=linux GOARM=5 GOARCH=arm $(GO) build -ldflags="$(LDFLAGS_RELEASE)" -o dist/gdu_linux_armv5l $(PACKAGE)/$(CMD_GDU)
