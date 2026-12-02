@@ -1,6 +1,6 @@
 module github.com/dundee/gdu/v6
 
-go 1.26.0
+go 1.27.3
 
 require (
 	github.com/dgraph-io/badger/v4 v4.9.6
@@ -10,7 +10,7 @@ require (
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/go-git/go-git/v5 v5.19.3
 	github.com/h2non/filetype v1.1.3
-	github.com/maruel/natural v1.3.0
+	github.com/maruel/natural v1.3.1
 	github.com/mattn/go-isatty v0.0.24
 	github.com/rivo/tview v0.42.0
 	github.com/spf13/cobra v1.10.2
@@ -20,7 +20,7 @@ require (
 	golang.org/x/text v0.44.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
-	modernc.org/sqlite v1.62.0
+	modernc.org/sqlite v1.63.0
 )
 
 require (
@@ -37,8 +37,8 @@ require (
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 // indirect
 	github.com/klauspost/compress v1.20.2 // indirect
-	github.com/lucasb-eyer/go-colorful v1.3.0 // indirect
-	github.com/mattn/go-colorable v0.1.14 // indirect
+	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
+	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
