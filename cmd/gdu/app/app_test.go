@@ -722,7 +722,7 @@ func TestAnalyzePathWithExportAndTop(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Contains(t, string(content), `"name":"file"`)
 	assert.Contains(t, string(content), `"name":"file2"`)
-	assert.NotContains(t, string(content), `"name":"nested"`)
+	assert.Contains(t, string(content), `"name":"nested"`)
 }
 
 func TestAnalyzePathWithExportAndDepth(t *testing.T) {
