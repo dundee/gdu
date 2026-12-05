@@ -152,11 +152,32 @@ func (ui *UI) topDir(dir fs.Item) *analyze.Dir {
 	files := analyze.CollectTopFiles(dir, ui.top, fs.SortByApparentSize)
 
 	topDir := exportedDir(dir)
+	dirs := map[string]*analyze.Dir{dir.GetPath(): topDir}
 	for _, f := range files {
-		topDir.AddFile(exportedFile(f, topDir))
+		parent := topExportParent(f.GetParent(), topDir, dirs)
+		parent.AddFile(exportedFile(f, parent))
 	}
 	topDir.UpdateStats(false)
 	return topDir
+}
+
+// topExportParent copies an ancestor only when a selected file needs it.
+func topExportParent(dir fs.Item, root *analyze.Dir, dirs map[string]*analyze.Dir) *analyze.Dir {
+	if dir == nil {
+		return root
+	}
+	path := dir.GetPath()
+	if copied := dirs[path]; copied != nil {
+		return copied
+	}
+
+	parent := topExportParent(dir.GetParent(), root, dirs)
+	copied := exportedDir(dir)
+	copied.BasePath = ""
+	copied.SetParent(parent)
+	parent.AddFile(copied)
+	dirs[path] = copied
+	return copied
 }
 
 // limitDirByDepth returns a copy of dir, a directory, holding only the
