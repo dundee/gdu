@@ -42,7 +42,8 @@ type dirSink[D any] interface {
 	closeDir(dir D)
 	// addDir adds child, closed, to its parent.
 	addDir(parent, child D)
-	// discardDir removes a closed child that has no included files below it.
+	// discardDir removes a closed child holding neither a counted file nor an
+	// entry that could not be read, at any depth.
 	discardDir(parent, child D)
 }
 
@@ -68,8 +69,11 @@ type walkNode[D any] struct {
 	parent *walkNode[D]
 	// pending counts the directory's own entries, as one, and its
 	// subdirectories not closed yet
-	pending         atomic.Int64
-	hasIncludedFile atomic.Bool
+	pending atomic.Int64
+	// shown tells that the directory holds, at any depth, a file the scan
+	// counts or an entry it could not read, so it is kept when files are left
+	// out by size
+	shown atomic.Bool
 }
 
 // walkTree walks the tree at path for the scan s with sink, in parallel or in
@@ -98,6 +102,7 @@ func (w *walker[D]) walkDir(node *walkNode[D], path string) {
 	entries, err := os.ReadDir(path)
 	if err != nil {
 		w.scan.readError(ReadError{Path: path, Dir: true, Err: err})
+		node.shown.Store(true)
 	}
 	w.sink.readDir(node.dir, path, err, len(entries))
 	opts := w.sink.resolveOptions(node.dir)
@@ -119,12 +124,13 @@ func (w *walker[D]) walkDir(node *walkNode[D], path string) {
 		if err != nil {
 			w.scan.readError(ReadError{Path: filepath.Join(path, entry.Name()), Err: err})
 			w.sink.fileError(node.dir)
+			node.shown.Store(true)
 			continue
 		}
 		if !ok {
 			continue
 		}
-		node.hasIncludedFile.Store(true)
+		node.shown.Store(true)
 		usage += w.sink.addFile(node.dir, &file)
 		if file.archive != nil {
 			items += file.archive.GetItemCount()
@@ -176,12 +182,14 @@ func (w *walker[D]) done(node *walkNode[D]) {
 	for node != nil && node.pending.Add(-1) == 0 {
 		w.sink.closeDir(node.dir)
 		if node.parent != nil {
-			if w.scan.opts.MinSize > 0 && !node.hasIncludedFile.Load() {
+			// a directory left without files by --min-size is hidden, unless
+			// it could not be read in full: what it holds is not known
+			if w.scan.opts.MinSize > 0 && !node.shown.Load() {
 				w.sink.discardDir(node.parent.dir, node.dir)
 			} else {
 				w.sink.addDir(node.parent.dir, node.dir)
-				if node.hasIncludedFile.Load() {
-					node.parent.hasIncludedFile.Store(true)
+				if node.shown.Load() {
+					node.parent.shown.Store(true)
 				}
 			}
 		}
