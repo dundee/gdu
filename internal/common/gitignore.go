@@ -77,7 +77,7 @@ func gitignoreTail(pattern string) (tail []string, ok bool) {
 	if rooted || body == "" || strings.Contains(body, `\`) || strings.Contains(body, "**") {
 		return nil, false
 	}
-	for _, element := range strings.Split(body, "/") {
+	for element := range strings.SplitSeq(body, "/") {
 		if strings.ContainsAny(gitignoreClass.ReplaceAllString(element, ""), "[]") {
 			return nil, false
 		}
@@ -134,13 +134,12 @@ func stripGitignoreDecorations(pattern string) (body string, rooted bool) {
 	// directory marker; gdu ignores only dirs anyway
 	body = strings.TrimSuffix(pattern, "/")
 	// anchor to the scanned root
-	rooted = strings.HasPrefix(body, "/")
-	body = strings.TrimPrefix(body, "/")
+	body, rooted = strings.CutPrefix(body, "/")
 	body = strings.TrimPrefix(body, "./")
 	// leading **/ means "at any depth", which is what the non-rooted
 	// prefix already provides
-	if strings.HasPrefix(body, "**/") {
-		body = strings.TrimPrefix(body, "**/")
+	if rest, ok := strings.CutPrefix(body, "**/"); ok {
+		body = rest
 		rooted = false
 	}
 	// gdu skips whole directories, so a/** means "the dir a itself"
@@ -238,8 +237,8 @@ func writeGitignoreClass(expr *strings.Builder, pattern string, i int) int {
 		return i + 1
 	}
 	content := pattern[i+1 : j]
-	if strings.HasPrefix(content, "!") {
-		content = "^" + content[1:]
+	if rest, ok := strings.CutPrefix(content, "!"); ok {
+		content = "^" + rest
 	}
 	expr.WriteString("[" + content + "]")
 	return j + 1

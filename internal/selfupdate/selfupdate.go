@@ -8,6 +8,7 @@ package selfupdate
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -283,8 +284,5 @@ func checkWritable(dir string) error {
 	name := f.Name()
 	closeErr := f.Close()
 	rmErr := os.Remove(name)
-	if closeErr != nil {
-		return closeErr
-	}
-	return rmErr
+	return cmp.Or(closeErr, rmErr)
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/dundee/gdu/v6/internal/common"
 	"github.com/dundee/gdu/v6/internal/config"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func init() {
@@ -74,24 +75,11 @@ func TestIgnoreByPattern(t *testing.T) {
 }
 
 func TestIgnoreFromFile(t *testing.T) {
-	file, err := os.OpenFile("ignore", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		panic(err)
-	}
-	defer file.Close()
-
-	if _, err := file.WriteString("/aaa\n"); err != nil {
-		panic(err)
-	}
-	if _, err := file.WriteString("/aaabc\n"); err != nil {
-		panic(err)
-	}
-	if _, err := file.WriteString("/[abd]+\n"); err != nil {
-		panic(err)
-	}
+	ignoreFile := filepath.Join(t.TempDir(), "ignore")
+	require.NoError(t, os.WriteFile(ignoreFile, []byte("/aaa\n/aaabc\n/[abd]+\n"), 0o600))
 
 	ui := newTestUI()
-	err = ui.SetIgnoreFromFile("ignore")
+	err := ui.SetIgnoreFromFile(ignoreFile)
 	assert.Nil(t, err)
 	shouldBeIgnored := ui.CreateIgnoreFunc()
 
@@ -228,22 +216,11 @@ func TestIgnoreByRelativePattern(t *testing.T) {
 }
 
 func TestIgnoreFromFileWithRelativePaths(t *testing.T) {
-	file, err := os.OpenFile("ignore", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		panic(err)
-	}
-	defer file.Close()
-	defer os.Remove("ignore")
-
-	if _, err := file.WriteString("test_dir/aaa\n"); err != nil {
-		panic(err)
-	}
-	if _, err := file.WriteString("node_modules/[^/]+\n"); err != nil {
-		panic(err)
-	}
+	ignoreFile := filepath.Join(t.TempDir(), "ignore")
+	require.NoError(t, os.WriteFile(ignoreFile, []byte("test_dir/aaa\nnode_modules/[^/]+\n"), 0o600))
 
 	ui := newTestUI()
-	err = ui.SetIgnoreFromFile("ignore")
+	err := ui.SetIgnoreFromFile(ignoreFile)
 	assert.Nil(t, err)
 	shouldBeIgnored := ui.CreateIgnoreFunc()
 

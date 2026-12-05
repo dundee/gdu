@@ -99,7 +99,7 @@ func (ui *UI) matchesTypeFilter(name string, isDir bool) bool {
 	}
 	ext = strings.TrimPrefix(ext, ".")
 
-	for _, t := range strings.Split(ui.typeFilterValue, ",") {
+	for t := range strings.SplitSeq(ui.typeFilterValue, ",") {
 		t = strings.TrimSpace(strings.TrimPrefix(strings.ToLower(t), "."))
 		if t != "" && t == ext {
 			return true

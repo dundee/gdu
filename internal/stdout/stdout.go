@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -236,8 +237,7 @@ func readErrorMessage(e analyze.ReadError) string {
 // errorReason returns what went wrong, as the system says it, without the
 // operation and path err repeats: "Permission denied".
 func errorReason(err error) string {
-	var pathErr *os.PathError
-	if errors.As(err, &pathErr) {
+	if pathErr, ok := errors.AsType[*os.PathError](err); ok {
 		err = pathErr.Err
 	}
 	reason := err.Error()
@@ -466,9 +466,8 @@ func (ui *UI) showReadingProgress() (stop func()) {
 		return func() {}
 	}
 	quit := make(chan struct{})
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		ticker := time.NewTicker(100 * time.Millisecond)
 		defer ticker.Stop()
 		for i := 0; ; i = (i + 1) % len(ui.progressRunes) {
@@ -481,10 +480,10 @@ func (ui *UI) showReadingProgress() (stop func()) {
 			case <-ticker.C:
 			}
 		}
-	}()
+	})
 	return func() {
 		close(quit)
-		<-stopped
+		wg.Wait()
 	}
 }
 
@@ -545,12 +544,8 @@ func (ui *UI) formatSize(size int64) string {
 
 func maxLength(list []*device.Device, keyGetter func(*device.Device) string) int {
 	maxLen := 0
-	var s string
 	for _, item := range list {
-		s = keyGetter(item)
-		if len(s) > maxLen {
-			maxLen = len(s)
-		}
+		maxLen = max(maxLen, len(keyGetter(item)))
 	}
 	return maxLen
 }

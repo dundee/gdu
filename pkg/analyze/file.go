@@ -4,6 +4,7 @@ import (
 	"iter"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -360,9 +361,7 @@ func (f *Dir) HasEmptyDirPlaceholderStats() bool {
 // GetFiles returns all files in directory as a sorted iterator
 func (f *Dir) GetFiles(sortBy fs.SortBy, order fs.SortOrder) iter.Seq[fs.Item] {
 	return func(yield func(fs.Item) bool) {
-		// Make a copy to avoid modifying the original slice
-		sorted := make(fs.Files, len(f.Files))
-		copy(sorted, f.Files)
+		sorted := slices.Clone(f.Files)
 		sortFiles(sorted, sortBy, order)
 
 		for _, item := range sorted {

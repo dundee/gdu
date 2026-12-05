@@ -43,7 +43,7 @@ func TestPublicAPIUsesNoInternalTypes(t *testing.T) {
 }
 
 func TestEveryPackageOutsideInternalIsListed(t *testing.T) {
-	out, err := exec.Command("go", "list", "github.com/dundee/gdu/v6/...").Output()
+	out, err := exec.CommandContext(t.Context(), "go", "list", "github.com/dundee/gdu/v6/...").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestEveryPackageOutsideInternalIsListed(t *testing.T) {
 	for _, path := range Packages {
 		listed[path] = true
 	}
-	for _, path := range strings.Fields(string(out)) {
+	for path := range strings.FieldsSeq(string(out)) {
 		if !strings.Contains(path, "/internal/") && !listed[path] {
 			t.Errorf("%s can be imported by other modules: move it to internal/ or add it to Packages", path)
 		}
@@ -62,11 +62,11 @@ func TestEveryPackageOutsideInternalIsListed(t *testing.T) {
 // databases, which pkg/analyze/badger and pkg/analyze/sqlite bring in, nor
 // the terminal UI.
 func TestAnalyzeLinksNoDatabaseNorUI(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", "github.com/dundee/gdu/v6/pkg/analyze").Output()
+	out, err := exec.CommandContext(t.Context(), "go", "list", "-deps", "github.com/dundee/gdu/v6/pkg/analyze").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range strings.Fields(string(out)) {
+	for path := range strings.FieldsSeq(string(out)) {
 		for _, heavy := range []string{"github.com/dgraph-io/", "modernc.org/", "github.com/rivo/tview", "github.com/gdamore/tcell"} {
 			if strings.HasPrefix(path, heavy) {
 				t.Errorf("pkg/analyze depends on %s", path)
@@ -80,7 +80,7 @@ func TestAnalyzeLinksNoDatabaseNorUI(t *testing.T) {
 func exportData(t *testing.T) map[string]string {
 	t.Helper()
 	args := append([]string{"list", "-export", "-deps", "-f", "{{.ImportPath}}\t{{.Export}}"}, Packages...)
-	cmd := exec.Command("go", args...)
+	cmd := exec.CommandContext(t.Context(), "go", args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

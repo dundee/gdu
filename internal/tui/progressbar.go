@@ -39,12 +39,7 @@ func (p *ProgressBar) SetUseColor(use bool) *ProgressBar {
 func (p *ProgressBar) SetProgress(progress int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if progress < 0 {
-		progress = 0
-	} else if progress > 100 {
-		progress = 100
-	}
-	p.progress = progress
+	p.progress = max(0, min(100, progress))
 }
 
 // GetProgress returns the current progress in the range [0, 100].
@@ -70,10 +65,7 @@ func (p *ProgressBar) Draw(screen tcell.Screen) {
 	}
 
 	percentStr := fmt.Sprintf(" %3d%% ", progress)
-	barWidth := width - len(percentStr)
-	if barWidth < 0 {
-		barWidth = 0
-	}
+	barWidth := max(0, width-len(percentStr))
 
 	filled := 0
 	if barWidth > 0 && progress > 0 {
@@ -89,7 +81,7 @@ func (p *ProgressBar) Draw(screen tcell.Screen) {
 
 	// Render only the middle row; if height > 1 the box padding handles spacing.
 	row := (height - 1) / 2
-	for col := 0; col < barWidth; col++ {
+	for col := range barWidth {
 		ch := '░'
 		style := emptyStyle
 		if col < filled {
@@ -98,7 +90,7 @@ func (p *ProgressBar) Draw(screen tcell.Screen) {
 		}
 		screen.SetContent(x+col, y+row, ch, nil, style)
 	}
-	for i, ch := range []rune(percentStr) {
+	for i, ch := range percentStr {
 		if barWidth+i >= width {
 			break
 		}

@@ -144,13 +144,10 @@ func TestMockedAppConcurrentQueueUpdateDraw(t *testing.T) {
 
 	var wg sync.WaitGroup
 	n := 100
-	wg.Add(n)
-
-	for i := 0; i < n; i++ {
-		go func() {
-			defer wg.Done()
+	for range n {
+		wg.Go(func() {
 			app.QueueUpdateDraw(func() {})
-		}()
+		})
 	}
 
 	wg.Wait()

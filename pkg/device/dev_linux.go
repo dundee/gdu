@@ -160,6 +160,5 @@ func parseFilesystemID(value string) *uint64 {
 	if err != nil {
 		return nil
 	}
-	id := unix.Mkdev(uint32(major), uint32(minor))
-	return &id
+	return new(unix.Mkdev(uint32(major), uint32(minor)))
 }

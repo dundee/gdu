@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -278,13 +279,13 @@ func (ui *UI) apply(s *config.Settings) {
 	if style.MarkedBackground != "" {
 		ui.markedBackgroundColor = tcell.GetColor(style.MarkedBackground)
 	}
-	setIfNotEmpty(&ui.footerTextColor, style.FooterText)
-	setIfNotEmpty(&ui.footerBackgroundColor, style.FooterBackground)
-	setIfNotEmpty(&ui.footerNumberColor, style.FooterNumber)
-	setIfNotEmpty(&ui.headerTextColor, style.HeaderText)
-	setIfNotEmpty(&ui.headerBackgroundColor, style.HeaderBackground)
-	setIfNotEmpty(&ui.resultRow.NumberColor, style.ResultRowNumber)
-	setIfNotEmpty(&ui.resultRow.DirectoryColor, style.ResultRowDirectory)
+	ui.footerTextColor = cmp.Or(style.FooterText, ui.footerTextColor)
+	ui.footerBackgroundColor = cmp.Or(style.FooterBackground, ui.footerBackgroundColor)
+	ui.footerNumberColor = cmp.Or(style.FooterNumber, ui.footerNumberColor)
+	ui.headerTextColor = cmp.Or(style.HeaderText, ui.headerTextColor)
+	ui.headerBackgroundColor = cmp.Or(style.HeaderBackground, ui.headerBackgroundColor)
+	ui.resultRow.NumberColor = cmp.Or(style.ResultRowNumber, ui.resultRow.NumberColor)
+	ui.resultRow.DirectoryColor = cmp.Or(style.ResultRowDirectory, ui.resultRow.DirectoryColor)
 
 	ui.headerHidden = style.HeaderHidden
 	if style.CurrentItemNameMaxLen > 0 {
@@ -321,12 +322,6 @@ func (ui *UI) apply(s *config.Settings) {
 	}
 }
 
-func setIfNotEmpty(dst *string, val string) {
-	if val != "" {
-		*dst = val
-	}
-}
-
 // StartUILoop starts tview application
 func (ui *UI) StartUILoop() error {
 	signals := make(chan os.Signal, 1)
@@ -338,15 +333,14 @@ func (ui *UI) StartUILoop() error {
 
 func (ui *UI) runUILoop(signals <-chan os.Signal) error {
 	stopSignals := make(chan struct{})
-	signalsDone := make(chan struct{})
-	go func() {
-		defer close(signalsDone)
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		ui.handleSignals(signals, stopSignals)
-	}()
+	})
 
 	err := ui.app.Run()
 	close(stopSignals)
-	<-signalsDone
+	wg.Wait()
 	return err
 }
 
@@ -429,7 +423,7 @@ func (ui *UI) cancelScan() bool {
 func (ui *UI) setDeleteInBackground() {
 	ui.deleteInBackground = true
 
-	for i := 0; i < ui.deleteWorkersCount; i++ {
+	for range ui.deleteWorkersCount {
 		go ui.deleteWorker()
 	}
 	go ui.updateStatusWorker()

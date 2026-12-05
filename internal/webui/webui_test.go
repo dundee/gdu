@@ -1020,7 +1020,7 @@ func TestReadFromStorage(t *testing.T) {
 
 	// Populate the storage with a stored analysis.
 	a := badger.CreateAnalyzer(storagePath)
-	dir := a.AnalyzeDir(context.Background(), "test_dir", analyze.Options{})
+	dir := a.AnalyzeDir(t.Context(), "test_dir", analyze.Options{})
 	dir.UpdateStats(false)
 	require.NoError(t, a.Close())
 
@@ -1130,8 +1130,8 @@ func readSSEData(t *testing.T, r *bufio.Reader) (string, error) {
 			return "", err
 		}
 		line = strings.TrimRight(line, "\r\n")
-		if strings.HasPrefix(line, "data: ") {
-			return strings.TrimPrefix(line, "data: "), nil
+		if payload, ok := strings.CutPrefix(line, "data: "); ok {
+			return payload, nil
 		}
 	}
 	return "", io.EOF
@@ -1173,7 +1173,7 @@ func TestHubPublishDoesNotBlockOnFullSubscriber(t *testing.T) {
 
 	// The subscriber channel is buffered to 8; publishing more than the buffer
 	// must not block because publish drops on a full channel.
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		h.publish("msg")
 	}
 }
@@ -1796,7 +1796,7 @@ func TestServeShutdownClosesOpenSSEStreams(t *testing.T) {
 		Web: config.Web{Listen: "127.0.0.1:0"},
 	})
 	require.NoError(t, err)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
 	serveErr := make(chan error, 1)
@@ -1816,7 +1816,7 @@ func TestServeShutdownClosesOpenSSEStreams(t *testing.T) {
 	require.NoError(t, err)
 
 	eventsURL := "http://" + parsed.Host + "/api/v1/events?token=" + url.QueryEscape(parsed.Query().Get("token"))
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, eventsURL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, eventsURL, nil)
 	require.NoError(t, err)
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)

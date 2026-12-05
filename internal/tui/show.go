@@ -138,15 +138,9 @@ func (ui *UI) showDir() {
 		count := fs.DisplayedItemCount(item)
 
 		if ui.ShowRelativeSize {
-			if item.GetUsage() > maxima.usage {
-				maxima.usage = item.GetUsage()
-			}
-			if item.GetSize() > maxima.size {
-				maxima.size = item.GetSize()
-			}
-			if count > maxima.count {
-				maxima.count = count
-			}
+			maxima.usage = max(maxima.usage, item.GetUsage())
+			maxima.size = max(maxima.size, item.GetSize())
+			maxima.count = max(maxima.count, count)
 		} else {
 			maxima.size += item.GetSize()
 			maxima.usage += item.GetUsage()
@@ -234,7 +228,7 @@ func (ui *UI) showDir() {
 			" Apparent size: " +
 			footerNumberColor +
 			ui.formatSize(totalSize, true, false) +
-			" Items: " + footerNumberColor + fmt.Sprintf("%d", itemCount) +
+			" Items: " + footerNumberColor + strconv.FormatInt(itemCount, 10) +
 			footerTextColor +
 			" Sorting by: " + ui.sortBy + " " + ui.sortOrder +
 			typeFilterText +
@@ -368,9 +362,7 @@ func (ui *UI) showHelp() {
 
 	maxHeight := strings.Count(formattedHelpText, "\n") + 7
 	_, height := ui.screen.Size()
-	if height > maxHeight {
-		height = maxHeight
-	}
+	height = min(height, maxHeight)
 
 	flex := tview.NewFlex().
 		AddItem(nil, 0, 1, false).

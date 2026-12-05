@@ -64,13 +64,7 @@ func TestUseStorage(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
 
-	const storagePath = "/tmp/badger-test.badger"
-	defer func() {
-		err := os.RemoveAll(storagePath)
-		if err != nil {
-			panic(err)
-		}
-	}()
+	storagePath := filepath.Join(t.TempDir(), "badger-test.badger")
 
 	out, err := runApp(
 		&Flags{LogFile: "/dev/null", DbPath: storagePath},
@@ -87,13 +81,7 @@ func TestReadFromStorage(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
 
-	storagePath := "/tmp/badger-test4.badger"
-	defer func() {
-		err := os.RemoveAll(storagePath)
-		if err != nil {
-			panic(err)
-		}
-	}()
+	storagePath := filepath.Join(t.TempDir(), "badger-test4.badger")
 
 	out, err := runApp(
 		&Flags{LogFile: "/dev/null", DbPath: storagePath},

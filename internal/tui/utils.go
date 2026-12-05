@@ -3,6 +3,7 @@ package tui
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/device"
@@ -36,36 +37,40 @@ func getDeviceUsagePart(item *device.Device, useOld bool) string {
 }
 
 func getUsageGraph(part int) string {
-	graph := " "
+	var b strings.Builder
+	b.Grow(34)
+	b.WriteByte(' ')
 	whole := part / 10
-	for i := 0; i < whole; i++ {
-		graph += barFullRune
+	for range whole {
+		b.WriteString(barFullRune)
 	}
 	partWidth := (part % 10) * 8 / 10
 	if part < 100 {
-		graph += barPartRunes[partWidth]
+		b.WriteString(barPartRunes[partWidth])
 	}
 
-	for i := 0; i < 10-whole-1; i++ {
-		graph += " "
+	for range 10 - whole - 1 {
+		b.WriteByte(' ')
 	}
 
-	graph += "\u258F"
-	return graph
+	b.WriteString("\u258F")
+	return b.String()
 }
 
 func getUsageGraphOld(part int) string {
 	part /= 10
-	graph := "["
-	for i := 0; i < 10; i++ {
+	var b strings.Builder
+	b.Grow(12)
+	b.WriteByte('[')
+	for i := range 10 {
 		if part > i {
-			graph += "#"
+			b.WriteByte('#')
 		} else {
-			graph += " "
+			b.WriteByte(' ')
 		}
 	}
-	graph += "]"
-	return graph
+	b.WriteByte(']')
+	return b.String()
 }
 
 func modal(p tview.Primitive, width, height int) tview.Primitive {
@@ -98,36 +103,21 @@ func findCollapsiblePath(item fs.Item) *CollapsedPath {
 	current := item
 
 	for {
-		// Collect files to check count and types
-		var files []fs.Item
+		var onlySubdir fs.Item
 		for file := range current.GetFiles(fs.SortByName, fs.SortAsc) {
-			files = append(files, file)
-		}
-
-		if len(files) > 1 {
-			break
-		}
-
-		// Count directories and files separately
-		var subdirs []fs.Item
-		var fileCount int
-		for _, file := range files {
-			if file.IsDir() {
-				subdirs = append(subdirs, file)
-			} else {
-				fileCount++
+			if !file.IsDir() || onlySubdir != nil {
+				onlySubdir = nil
+				break
 			}
+			onlySubdir = file
 		}
 
-		// Only collapse if there's exactly one subdirectory AND no files
-		if len(subdirs) != 1 || fileCount > 0 {
+		if onlySubdir == nil {
 			break
 		}
 
-		// Add this segment to the path
-		// nolint:staticcheck // the result is used
-		segments = append(segments, subdirs[0].GetName())
-		current = subdirs[0]
+		segments = append(segments, onlySubdir.GetName())
+		current = onlySubdir
 	}
 
 	// Only create collapsed path if we have at least one collapsible segment

@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,11 +24,11 @@ import (
 func ReadAnalysis(input io.Reader) (dir *Dir, err error) {
 	var data any
 
-	var buff bytes.Buffer
-	if _, err = buff.ReadFrom(input); err != nil {
+	raw, err := io.ReadAll(input)
+	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(buff.Bytes(), &data); err != nil {
+	if err := json.Unmarshal(raw, &data); err != nil {
 		return nil, err
 	}
 

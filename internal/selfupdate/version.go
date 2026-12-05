@@ -3,6 +3,7 @@ package selfupdate
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 )
 
@@ -30,10 +31,5 @@ func parseVersion(s string) (version, error) {
 }
 
 func (v version) newerThan(other version) bool {
-	for i := range v {
-		if v[i] != other[i] {
-			return v[i] > other[i]
-		}
-	}
-	return false
+	return slices.Compare(v[:], other[:]) > 0
 }

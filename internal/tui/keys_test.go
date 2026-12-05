@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
@@ -113,15 +112,7 @@ func TestLeftRightKeyWhileConfirm(t *testing.T) {
 }
 
 func TestMoveLeftRight(t *testing.T) {
-	origWD, err := os.Getwd()
-	assert.Nil(t, err)
-
-	err = os.Chdir(t.TempDir())
-	assert.Nil(t, err)
-	defer func() {
-		err := os.Chdir(origWD)
-		assert.Nil(t, err)
-	}()
+	t.Chdir(t.TempDir())
 
 	fin := testdir.CreateTestDir()
 	defer fin()
@@ -132,7 +123,7 @@ func TestMoveLeftRight(t *testing.T) {
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{Colors: true, ApparentSize: true}})
 	ui.done = make(chan struct{})
 	ui.browseParentDirs = true
-	err = ui.AnalyzePath("test_dir", nil)
+	err := ui.AnalyzePath("test_dir", nil)
 	assert.Nil(t, err)
 
 	<-ui.done // wait for analyzer

@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	"github.com/dundee/gdu/v6/pkg/fs"
 )
 
@@ -35,9 +37,7 @@ func (tl *TopList) Add(file fs.Item) {
 		tl.Items = append(tl.Items, file)
 		sortFiles(tl.Items, tl.SortBy, fs.SortAsc)
 		if len(tl.Items) > tl.Count {
-			copy(tl.Items, tl.Items[1:])
-			tl.Items[len(tl.Items)-1] = nil
-			tl.Items = tl.Items[:len(tl.Items)-1]
+			tl.Items = slices.Delete(tl.Items, 0, 1)
 		}
 		tl.MinSize = tl.rankedSize(tl.Items[0])
 	}

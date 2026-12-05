@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,9 +19,6 @@ import (
 	"github.com/dundee/gdu/v6/pkg/analyze/sqlite"
 	"github.com/dundee/gdu/v6/pkg/fs"
 )
-
-// ctx is the context of the scans that are not cancelled.
-var ctx = context.Background()
 
 // makeTree creates <tmp>/<name>/{dir/a, dir/b/c, file} and returns its path.
 func makeTree(t *testing.T, name string) string {
@@ -54,11 +52,7 @@ func child(t *testing.T, dir fs.Item, name string) fs.Item {
 }
 
 func entries(dir fs.Item) []fs.Item {
-	var items []fs.Item
-	for entry := range dir.GetFiles(fs.SortByName, fs.SortAsc) {
-		items = append(items, entry)
-	}
-	return items
+	return slices.Collect(dir.GetFiles(fs.SortByName, fs.SortAsc))
 }
 
 // fastProgress makes observers called every millisecond for the test.
@@ -129,13 +123,11 @@ func (r *recorder) waitFor(t *testing.T, want func(Progress) bool) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		r.mu.Lock()
-		for _, p := range r.seen {
-			if want(p) {
-				r.mu.Unlock()
-				return
-			}
-		}
+		found := slices.ContainsFunc(r.seen, want)
 		r.mu.Unlock()
+		if found {
+			return
+		}
 		time.Sleep(time.Millisecond)
 	}
 	t.Fatal("the observer was never told the expected progress")
@@ -145,7 +137,7 @@ func TestScanOnePath(t *testing.T) {
 	path := makeTree(t, "scan")
 	s := newSession(analyze.CreateAnalyzer())
 
-	root := s.Scan(ctx, []string{path}, nil)
+	root := s.Scan(t.Context(), []string{path}, nil)
 
 	assert.Same(t, root, s.Root())
 	assert.Equal(t, path, s.RootPath())
@@ -158,7 +150,7 @@ func TestScanSeveralPathsGroupsThemUnderVirtualRoot(t *testing.T) {
 	first, second := makeTree(t, "first"), makeTree(t, "second")
 	s := newSession(analyze.CreateAnalyzer())
 
-	root := s.Scan(ctx, []string{first, second}, nil)
+	root := s.Scan(t.Context(), []string{first, second}, nil)
 
 	assert.True(t, analyze.IsVirtualRootDir(root))
 	assert.ElementsMatch(t, []string{first, second}, s.RootPaths())
@@ -173,7 +165,7 @@ func TestScanTellsObserverTheProgress(t *testing.T) {
 	var rec recorder
 
 	done := make(chan fs.Item)
-	go func() { done <- s.Scan(ctx, []string{first, second}, rec.observe) }()
+	go func() { done <- s.Scan(t.Context(), []string{first, second}, rec.observe) }()
 
 	assert.Equal(t, first, <-analyzer.started)
 	rec.waitFor(t, func(p Progress) bool { return p.Phase == Scanning && p.Root == 1 && p.Roots == 2 })
@@ -199,7 +191,7 @@ func TestCancelKeepsWhatWasFoundAndSkipsRemainingRoots(t *testing.T) {
 	close(analyzer.finalize)
 	s := newSession(analyzer)
 
-	scan, cancel := context.WithCancel(context.Background())
+	scan, cancel := context.WithCancel(t.Context())
 	done := make(chan fs.Item)
 	go func() { done <- s.Scan(scan, []string{first, second}, nil) }()
 
@@ -217,7 +209,7 @@ func TestCancelKeepsWhatWasFoundAndSkipsRemainingRoots(t *testing.T) {
 	assert.Equal(t, int64(0), fs.DisplayedItemCount(roots[0]))
 
 	// the next scan is not cancelled
-	go func() { done <- s.Scan(context.Background(), []string{second}, nil) }()
+	go func() { done <- s.Scan(t.Context(), []string{second}, nil) }()
 	<-analyzer.started
 	analyzer.release <- struct{}{}
 	assert.Equal(t, int64(5), fs.DisplayedItemCount(<-done))
@@ -228,7 +220,7 @@ func TestCancelKeepsWhatWasFoundAndSkipsRemainingRoots(t *testing.T) {
 func TestScanCancelledBeforeItStarts(t *testing.T) {
 	first, second := makeTree(t, "first"), makeTree(t, "second")
 	s := newSession(analyze.CreateAnalyzer())
-	cancelled, cancel := context.WithCancel(context.Background())
+	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	root := s.Scan(cancelled, []string{first, second}, nil)
@@ -241,11 +233,11 @@ func TestScanCancelledBeforeItStarts(t *testing.T) {
 func TestRescanReplacesTheDirectory(t *testing.T) {
 	path := makeTree(t, "scan")
 	s := newSession(analyze.CreateAnalyzer())
-	root := s.Scan(ctx, []string{path}, nil)
+	root := s.Scan(t.Context(), []string{path}, nil)
 	old := child(t, root, "dir")
 	writeFile(t, filepath.Join(path, "dir", "added"), "added")
 
-	rescanned := s.Rescan(ctx, old, nil)
+	rescanned := s.Rescan(t.Context(), old, nil)
 
 	assert.Same(t, root, s.Root())
 	assert.Same(t, rescanned, child(t, root, "dir"))
@@ -262,7 +254,7 @@ func TestRescanReplacesTheRootItWasGiven(t *testing.T) {
 	first, second := makeTree(t, "data"), makeTree(t, "data")
 	require.Equal(t, filepath.Base(first), filepath.Base(second))
 	s := newSession(analyze.CreateAnalyzer())
-	top := s.Scan(ctx, []string{first, second}, nil)
+	top := s.Scan(t.Context(), []string{first, second}, nil)
 	var firstRoot, secondRoot fs.Item
 	for _, root := range entries(top) {
 		if root.GetPath() == first {
@@ -273,7 +265,7 @@ func TestRescanReplacesTheRootItWasGiven(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(second, "added"), "added")
 
-	rescanned := s.Rescan(ctx, secondRoot, nil)
+	rescanned := s.Rescan(t.Context(), secondRoot, nil)
 
 	roots := entries(top)
 	assert.Len(t, roots, 2)
@@ -287,10 +279,10 @@ func TestRescanReplacesTheRootItWasGiven(t *testing.T) {
 func TestRescanOfTheTopScansAgain(t *testing.T) {
 	path := makeTree(t, "scan")
 	s := newSession(analyze.CreateAnalyzer())
-	old := s.Scan(ctx, []string{path}, nil)
+	old := s.Scan(t.Context(), []string{path}, nil)
 	writeFile(t, filepath.Join(path, "added"), "added")
 
-	root := s.Rescan(ctx, old, nil)
+	root := s.Rescan(t.Context(), old, nil)
 
 	assert.NotSame(t, old, root)
 	assert.Same(t, root, s.Root())
@@ -304,10 +296,10 @@ func TestRescanWithDatabaseScansTheWholeTree(t *testing.T) {
 	analyzer, err := sqlite.CreateAnalyzer(filepath.Join(t.TempDir(), "gdu.sqlite"))
 	require.NoError(t, err)
 	s := newSession(analyzer)
-	root := s.Scan(ctx, []string{path}, nil)
+	root := s.Scan(t.Context(), []string{path}, nil)
 	writeFile(t, filepath.Join(path, "dir", "added"), "added")
 
-	rescanned := s.Rescan(ctx, child(t, root, "dir"), nil)
+	rescanned := s.Rescan(t.Context(), child(t, root, "dir"), nil)
 
 	assert.Same(t, rescanned, s.Root())
 	assert.Equal(t, path, rescanned.GetPath())
@@ -316,7 +308,7 @@ func TestRescanWithDatabaseScansTheWholeTree(t *testing.T) {
 
 func TestLoadReadsAnExport(t *testing.T) {
 	path := makeTree(t, "scan")
-	scanned := newSession(analyze.CreateAnalyzer()).Scan(ctx, []string{path}, nil)
+	scanned := newSession(analyze.CreateAnalyzer()).Scan(t.Context(), []string{path}, nil)
 	// the ncdu header the export writes before the analysis
 	export := bytes.NewBufferString(`[1, 2, {"progname": "gdu"},` + "\n")
 	require.NoError(t, scanned.EncodeJSON(export, true, nil))
@@ -334,7 +326,7 @@ func TestLoadReadsAnExport(t *testing.T) {
 
 func TestLoadFailureKeepsTheTree(t *testing.T) {
 	s := newSession(analyze.CreateAnalyzer())
-	root := s.Scan(ctx, []string{makeTree(t, "scan")}, nil)
+	root := s.Scan(t.Context(), []string{makeTree(t, "scan")}, nil)
 
 	_, err := s.Load(strings.NewReader("not json"))
 
@@ -353,7 +345,7 @@ func TestOpenLoadsTheStoredAnalysis(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "gdu.sqlite")
 	analyzer, err := sqlite.CreateAnalyzer(db)
 	require.NoError(t, err)
-	scanned := newSession(analyzer).Scan(ctx, []string{path}, nil)
+	scanned := newSession(analyzer).Scan(t.Context(), []string{path}, nil)
 	// changes made since the scan are not in the stored analysis
 	writeFile(t, filepath.Join(path, "added"), "added")
 
@@ -390,7 +382,7 @@ func TestSnapshot(t *testing.T) {
 
 	path := makeTree(t, "scan")
 	s := newSession(analyze.CreateAnalyzer())
-	s.Scan(ctx, []string{path}, nil)
+	s.Scan(t.Context(), []string{path}, nil)
 	snapshot := s.Snapshot()
 	require.NotNil(t, snapshot)
 	assert.Equal(t, path, snapshot.GetPath())

@@ -10,20 +10,19 @@ import (
 
 // SizeFromKey returns size from git-annex key.
 func SizeFromKey(name string) (size int64, err error) {
-	nameParts := strings.SplitN(name, "--", 2)
-	backendKVs := nameParts[0]
-	backendKVParts := strings.Split(backendKVs, "-")
-
-	if len(backendKVParts) < 2 {
+	backendKVs, _, _ := strings.Cut(name, "--")
+	_, kvs, ok := strings.Cut(backendKVs, "-")
+	if !ok {
 		return 0, fmt.Errorf("key is is missing backend")
 	}
 
-	for _, p := range backendKVParts[1:] {
-		if p == "" || p[0] != 's' {
+	for p := range strings.SplitSeq(kvs, "-") {
+		rawSize, found := strings.CutPrefix(p, "s")
+		if !found {
 			continue
 		}
 
-		size, err = strconv.ParseInt(p[1:], 10, 64)
+		size, err = strconv.ParseInt(rawSize, 10, 64)
 		if err != nil {
 			return 0, fmt.Errorf("failed to parse size: %w", err)
 		}
@@ -61,5 +60,5 @@ type FileInfo struct {
 
 // Length in bytes for regular files; system-dependent for others
 func (fi *FileInfo) Size() int64 {
-	return int64(fi.size)
+	return fi.size
 }

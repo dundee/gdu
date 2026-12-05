@@ -2,7 +2,6 @@ package remove
 
 import (
 	"archive/zip"
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -36,7 +35,7 @@ func writeFile(t *testing.T, path, content string) {
 func scanTree(t *testing.T, root string, archives bool) fs.Item {
 	t.Helper()
 	analyzer := analyze.CreateAnalyzer()
-	tree := analyzer.AnalyzeDir(context.Background(), root, analyze.Options{ArchiveBrowsing: archives})
+	tree := analyzer.AnalyzeDir(t.Context(), root, analyze.Options{ArchiveBrowsing: archives})
 	tree.UpdateStats(false)
 	return tree
 }

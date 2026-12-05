@@ -462,7 +462,7 @@ func TestTypeFilterShowAgainKeepsExistingInput(t *testing.T) {
 
 func collectTableTexts(ui *UI) []string {
 	var texts []string
-	for i := 0; i < ui.table.GetRowCount(); i++ {
+	for i := range ui.table.GetRowCount() {
 		cell := ui.table.GetCell(i, 0)
 		if cell != nil {
 			texts = append(texts, cell.Text)

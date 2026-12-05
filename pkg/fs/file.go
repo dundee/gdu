@@ -2,6 +2,7 @@ package fs
 
 import (
 	"iter"
+	"slices"
 	"time"
 
 	"github.com/maruel/natural"
@@ -66,10 +67,8 @@ type Files []Item
 
 // IndexOf searches File in Files and returns its index
 func (f Files) IndexOf(file Item) (int, bool) {
-	for i, item := range f {
-		if item == file {
-			return i, true
-		}
+	if i := slices.Index(f, file); i >= 0 {
+		return i, true
 	}
 	return 0, false
 }
@@ -80,7 +79,7 @@ func (f Files) Remove(file Item) Files {
 	if !ok {
 		return f
 	}
-	return append(f[:index], f[index+1:]...)
+	return slices.Delete(f, index, index+1)
 }
 
 func (f Files) Len() int      { return len(f) }

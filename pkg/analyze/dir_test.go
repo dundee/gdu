@@ -226,11 +226,11 @@ func BenchmarkAnalyzeDir(b *testing.B) {
 	fin := testdir.CreateTestDir()
 	defer fin()
 
-	b.ResetTimer()
-
-	analyzer := CreateAnalyzer()
-	dir := analyzer.AnalyzeDir(context.Background(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }})
-	dir.UpdateStats(false)
+	for b.Loop() {
+		analyzer := CreateAnalyzer()
+		dir := analyzer.AnalyzeDir(b.Context(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }})
+		dir.UpdateStats(false)
+	}
 }
 
 func TestParallelVsSequentialConsistency(t *testing.T) {

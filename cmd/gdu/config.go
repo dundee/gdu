@@ -65,8 +65,8 @@ var unknownField = regexp.MustCompile(`line (\d+): field (\S+) not found in type
 func unknownKeys(data []byte) []string {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
-	var typeErr *yaml.TypeError
-	if err := decoder.Decode(&app.Flags{}); !errors.As(err, &typeErr) {
+	typeErr, ok := errors.AsType[*yaml.TypeError](decoder.Decode(&app.Flags{}))
+	if !ok {
 		return nil
 	}
 	var unknown []string
@@ -81,7 +81,7 @@ func unknownKeys(data []byte) []string {
 func initConfig() {
 	// Load system-wide config first (ignored on Windows/Plan9 and when absent).
 	if runtime.GOOS != osWindows && runtime.GOOS != osPlan9 {
-		if _, err := loadConfig(systemConfigPath); err != nil && !os.IsNotExist(err) {
+		if _, err := loadConfig(systemConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			configErr = errors.Join(configErr, fmt.Errorf("%s: %w", systemConfigPath, err))
 		}
 	}
@@ -92,7 +92,7 @@ func initConfig() {
 	explicit := setConfigFilePath()
 	doc, err := loadConfig(af.CfgFile)
 	if err != nil {
-		if explicit || !os.IsNotExist(err) {
+		if explicit || !errors.Is(err, os.ErrNotExist) {
 			configErr = errors.Join(configErr, fmt.Errorf("%s: %w", af.CfgFile, err))
 		}
 		return

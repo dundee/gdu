@@ -60,8 +60,7 @@ func NewTimeFilter(since, until, maxAge, minAge string, now time.Time, loc *time
 		if err != nil {
 			return nil, fmt.Errorf("invalid --max-age value: %w", err)
 		}
-		sinceTime := now.Add(-duration).UTC()
-		tf.since = append(tf.since, &TimeBound{instant: &sinceTime})
+		tf.since = append(tf.since, &TimeBound{instant: new(now.Add(-duration).UTC())})
 	}
 
 	// Parse min-age (convert to until)
@@ -70,8 +69,7 @@ func NewTimeFilter(since, until, maxAge, minAge string, now time.Time, loc *time
 		if err != nil {
 			return nil, fmt.Errorf("invalid --min-age value: %w", err)
 		}
-		untilTime := now.Add(-duration).UTC()
-		tf.until = append(tf.until, &TimeBound{instant: &untilTime})
+		tf.until = append(tf.until, &TimeBound{instant: new(now.Add(-duration).UTC())})
 	}
 
 	return tf, nil
@@ -184,11 +182,11 @@ func parseDuration(input string) (time.Duration, error) {
 	}
 
 	// Check if the entire input was consumed by matches
-	consumed := ""
+	consumed := 0
 	for _, match := range matches {
-		consumed += match[0]
+		consumed += len(match[0])
 	}
-	if consumed != input {
+	if consumed != len(input) {
 		return 0, fmt.Errorf("invalid duration format %q. Use combinations like 7d, 2h30m, 1y2mo", input)
 	}
 
@@ -235,8 +233,7 @@ func parseTimeValue(arg string, loc *time.Location) (TimeBound, error) {
 
 	// 1) Try RFC3339 instant
 	if t, err := time.Parse(time.RFC3339, arg); err == nil {
-		u := t.UTC()
-		return TimeBound{instant: &u}, nil
+		return TimeBound{instant: new(t.UTC())}, nil
 	}
 
 	// 2) Try strict YYYY-MM-DD

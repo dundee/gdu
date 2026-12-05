@@ -154,9 +154,7 @@ func TestReserveTrashInfoUsesUniqueNamesConcurrently(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for i := range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			<-start
 
 			name, _, err := reserveTrashInfo(
@@ -170,7 +168,7 @@ func TestReserveTrashInfoUsesUniqueNamesConcurrently(t *testing.T) {
 				return
 			}
 			names <- name
-		}()
+		})
 	}
 
 	close(start)

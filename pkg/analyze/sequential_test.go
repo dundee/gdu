@@ -189,9 +189,9 @@ func BenchmarkAnalyzeDirSeq(b *testing.B) {
 	fin := testdir.CreateTestDir()
 	defer fin()
 
-	b.ResetTimer()
-
-	analyzer := CreateSeqAnalyzer()
-	dir := analyzer.AnalyzeDir(context.Background(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }})
-	dir.UpdateStats(false)
+	for b.Loop() {
+		analyzer := CreateSeqAnalyzer()
+		dir := analyzer.AnalyzeDir(b.Context(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }})
+		dir.UpdateStats(false)
+	}
 }

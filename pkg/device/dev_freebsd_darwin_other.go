@@ -59,7 +59,8 @@ func readMountOutput(rdr io.Reader) (mounts Devices, err error) {
 			return nil, errors.New("cannot parse mount output")
 		}
 
-		fstype := strings.TrimSpace(strings.Split(parts[0][3], ",")[0])
+		fstype, _, _ := strings.Cut(parts[0][3], ",")
+		fstype = strings.TrimSpace(fstype)
 
 		device := &Device{
 			Name:       parts[0][1],

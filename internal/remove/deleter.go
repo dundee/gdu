@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 
@@ -215,12 +216,7 @@ func (d *Deleter) resolve(dir, item fs.Item) (target, error) {
 }
 
 func (d *Deleter) isRoot(path string) bool {
-	for _, root := range d.roots {
-		if root == path {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(d.roots, path)
 }
 
 func (d *Deleter) within(path string) (target, bool) {
@@ -282,7 +278,7 @@ func checkNotRelocated(t target) error {
 // anything else. That keeps deletion idempotent for a user who removed the
 // item in another window.
 func ignoreNotExist(err error) error {
-	if os.IsNotExist(err) {
+	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	return err
@@ -428,9 +424,5 @@ func sameFile(a, b os.FileInfo) bool {
 func (d *Deleter) entries(dir fs.Item) fs.Files {
 	d.tree.RLock()
 	defer d.tree.RUnlock()
-	var files fs.Files
-	for entry := range dir.GetFiles(fs.SortBySize, fs.SortDesc) {
-		files = append(files, entry)
-	}
-	return files
+	return slices.Collect(dir.GetFiles(fs.SortBySize, fs.SortDesc))
 }

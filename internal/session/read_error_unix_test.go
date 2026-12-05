@@ -3,7 +3,6 @@
 package session
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,13 +29,13 @@ func TestReadErrorsOfTheLastScan(t *testing.T) {
 	}
 	s := newSession(analyze.CreateAnalyzer())
 
-	s.Scan(context.Background(), []string{root}, nil)
+	s.Scan(t.Context(), []string{root}, nil)
 
 	errs := s.ReadErrors()
 	require.Len(t, errs, 2)
 	assert.Equal(t, locked[1], errs[0].Path)
 	assert.Equal(t, locked[0], errs[1].Path)
 
-	s.Scan(context.Background(), []string{filepath.Join(root, "dir")}, nil)
+	s.Scan(t.Context(), []string{filepath.Join(root, "dir")}, nil)
 	assert.Empty(t, s.ReadErrors(), "a scan reports only its own")
 }

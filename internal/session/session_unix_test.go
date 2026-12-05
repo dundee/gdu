@@ -22,19 +22,19 @@ func TestHardLinksAreCountedOnceAcrossRescans(t *testing.T) {
 	path := makeTree(t, "scan")
 	require.NoError(t, os.Link(filepath.Join(path, "file"), filepath.Join(path, "dir", "link")))
 	s := newSession(analyze.CreateAnalyzer())
-	root := s.Scan(ctx, []string{path}, nil)
+	root := s.Scan(t.Context(), []string{path}, nil)
 	usage := root.GetUsage()
 	file := child(t, root, "file")
 	require.NotZero(t, file.GetMultiLinkedInode())
 
 	assert.Len(t, s.HardLinks(file), 2)
 
-	s.Rescan(ctx, child(t, root, "dir"), nil)
+	s.Rescan(t.Context(), child(t, root, "dir"), nil)
 
 	assert.Equal(t, usage, root.GetUsage())
 	assert.Len(t, s.HardLinks(file), 2)
 
-	s.Rescan(ctx, root, nil)
+	s.Rescan(t.Context(), root, nil)
 	assert.Equal(t, usage, s.Root().GetUsage())
 	assert.Equal(t, fs.DisplayedItemCount(root), fs.DisplayedItemCount(s.Root()))
 }
@@ -51,7 +51,7 @@ func TestRescanKeepsHardLinkOnTheDirectoryThatHadIt(t *testing.T) {
 	require.NoError(t, os.Link(data, filepath.Join(path, "b", "data")))
 
 	s := newSession(analyze.CreateAnalyzer())
-	root := s.Scan(ctx, []string{path}, nil)
+	root := s.Scan(t.Context(), []string{path}, nil)
 	owner, other := child(t, root, "a"), child(t, root, "b")
 	if owner.GetUsage() < other.GetUsage() {
 		owner, other = other, owner
@@ -61,7 +61,7 @@ func TestRescanKeepsHardLinkOnTheDirectoryThatHadIt(t *testing.T) {
 	total := root.GetUsage()
 	require.Greater(t, ownerUsage, otherUsage)
 
-	s.Rescan(ctx, owner, nil)
+	s.Rescan(t.Context(), owner, nil)
 
 	assert.Equal(t, ownerUsage, child(t, s.Root(), ownerName).GetUsage())
 	assert.Equal(t, otherUsage, child(t, s.Root(), otherName).GetUsage())

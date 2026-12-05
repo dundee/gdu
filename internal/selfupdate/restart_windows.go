@@ -20,8 +20,7 @@ func Restart(path string, args []string) error {
 	signal.Ignore(os.Interrupt)
 
 	err := cmd.Run()
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		os.Exit(exitErr.ExitCode())
 	}
 	if err != nil {

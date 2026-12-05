@@ -72,9 +72,7 @@ func TestStoredDirUsesOneDatabaseConcurrently(t *testing.T) {
 	var tree sync.RWMutex
 	var wg sync.WaitGroup
 	for range 4 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range 5 {
 				tree.Lock()
 				dir.UpdateStats(false)
@@ -84,7 +82,7 @@ func TestStoredDirUsesOneDatabaseConcurrently(t *testing.T) {
 				tree.RUnlock()
 				runtime.Gosched()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

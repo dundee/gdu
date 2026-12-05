@@ -15,29 +15,27 @@ import (
 
 // createWideTree builds a tree large enough to keep the parallel analyzer busy
 // so that GetCurrentDir can be read while the scan is still appending to it.
-func createWideTree(t *testing.T) (string, func()) {
+func createWideTree(t *testing.T) string {
 	t.Helper()
-	root, err := os.MkdirTemp("", "gdu-preview-race")
-	assert.NoError(t, err)
-	for i := 0; i < 40; i++ {
+	root := t.TempDir()
+	for i := range 40 {
 		sub := filepath.Join(root, "dir"+strconv.Itoa(i))
 		assert.NoError(t, os.MkdirAll(filepath.Join(sub, "nested"), os.ModePerm))
-		for j := 0; j < 20; j++ {
+		for j := range 20 {
 			f := filepath.Join(sub, "f"+strconv.Itoa(j))
 			assert.NoError(t, os.WriteFile(f, []byte("data"), 0o600))
 			nf := filepath.Join(sub, "nested", "f"+strconv.Itoa(j))
 			assert.NoError(t, os.WriteFile(nf, []byte("data"), 0o600))
 		}
 	}
-	return root, func() { _ = os.RemoveAll(root) }
+	return root
 }
 
 // TestPreviewWhileScanning exercises reading and computing stats on the live
 // directory tree while the analyzer is still building it. Run with -race to
 // detect any unsynchronized access between AddFile and the preview readers.
 func TestPreviewWhileScanning(t *testing.T) {
-	root, fin := createWideTree(t)
-	defer fin()
+	root := createWideTree(t)
 
 	analyzer := CreateAnalyzer()
 
@@ -45,9 +43,7 @@ func TestPreviewWhileScanning(t *testing.T) {
 	stop := make(chan struct{})
 
 	// concurrently peek at the partial tree, mirroring what the TUI preview does
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for {
 			select {
 			case <-stop:
@@ -63,7 +59,7 @@ func TestPreviewWhileScanning(t *testing.T) {
 				_ = total
 			}
 		}
-	}()
+	})
 
 	dir := analyzer.AnalyzeDir(context.Background(), root, Options{IgnoreFile: func(_ string) bool { return false }})
 	close(stop)

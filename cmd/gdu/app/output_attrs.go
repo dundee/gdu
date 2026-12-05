@@ -16,7 +16,7 @@ func parseJSONAttributes(value string) (gfs.JSONAttributes, error) {
 	}
 
 	attributes := make(gfs.JSONAttributes)
-	for _, attribute := range strings.Split(value, ",") {
+	for attribute := range strings.SplitSeq(value, ",") {
 		attribute = strings.TrimSpace(attribute)
 		switch attribute {
 		case "name", "asize", "dsize", "shsize", "items", "mtime", "notreg", "ino", "dev":

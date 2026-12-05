@@ -53,7 +53,7 @@ func TestShowItemCountInNonInteractiveMode(t *testing.T) {
 		err := os.Mkdir(dirPath, 0o755)
 		assert.Nil(t, err)
 
-		for i := 0; i < fileCount; i++ {
+		for i := range fileCount {
 			filePath := filepath.Join(dirPath, "f"+string(rune('a'+i)))
 			err = os.WriteFile(filePath, []byte("x"), 0o644)
 			assert.Nil(t, err)
@@ -762,11 +762,9 @@ func TestAnalyzePathWithReverseSort(t *testing.T) {
 
 	// Verify that smaller items appear first when reverse sort is enabled
 	outputStr := output.String()
-	lines := strings.Split(outputStr, "\n")
-
 	// Filter out empty lines and progress lines
 	var fileLines []string
-	for _, line := range lines {
+	for line := range strings.SplitSeq(outputStr, "\n") {
 		if strings.Contains(line, " ") && !strings.Contains(line, "Scanning") {
 			fileLines = append(fileLines, line)
 		}
