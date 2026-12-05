@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { Node, SortKey, SortOrder } from '../types';
 import type { Deletion } from '../model';
 import { metricValue } from '../slices';
-import { formatCount, formatMtime, formatSize, percent } from '../format';
+import { formatCount, formatMtime, formatSize } from '../format';
 
 interface FileTableProps {
   children: Node[];
@@ -150,7 +150,7 @@ export function FileTable({
           <td className="muted">{children.length} items</td>
           <td className="num">{formatSize(total, useSIPrefix)}</td>
           <td className="num muted" colSpan={3}>
-            {percent(total, total) > 0 ? '100%' : ''}
+            {total > 0 ? '100%' : ''}
           </td>
         </tr>
       </tfoot>

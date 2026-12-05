@@ -324,6 +324,7 @@ func snapshotFile(source, parent fs.Item) *File {
 	}
 	if file, ok := source.(*File); ok {
 		snapshot.SharedUsage = file.SharedUsage
+		snapshot.Symlink = file.Symlink
 	}
 	return snapshot
 }

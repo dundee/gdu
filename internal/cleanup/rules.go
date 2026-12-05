@@ -103,6 +103,11 @@ func (r *Rule) validate() error {
 	if set != 1 {
 		return errNoMatcher
 	}
+	for _, marker := range r.Markers {
+		if _, err := filepath.Match(marker, ""); err != nil {
+			return fmt.Errorf("marker %q: %w", marker, err)
+		}
+	}
 	return nil
 }
 

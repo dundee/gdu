@@ -28,11 +28,16 @@ func (tl *TopList) rankedSize(item fs.Item) int64 {
 
 // Add adds file to the list
 func (tl *TopList) Add(file fs.Item) {
+	if tl.Count <= 0 {
+		return
+	}
 	if tl.rankedSize(file) > tl.MinSize || len(tl.Items) < tl.Count {
 		tl.Items = append(tl.Items, file)
 		sortFiles(tl.Items, tl.SortBy, fs.SortAsc)
 		if len(tl.Items) > tl.Count {
-			tl.Items = tl.Items[1:]
+			copy(tl.Items, tl.Items[1:])
+			tl.Items[len(tl.Items)-1] = nil
+			tl.Items = tl.Items[:len(tl.Items)-1]
 		}
 		tl.MinSize = tl.rankedSize(tl.Items[0])
 	}

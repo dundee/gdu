@@ -236,20 +236,29 @@ func setStyles(colors bool) {
 	tview.Styles.BorderColor = tcell.ColorDefault
 }
 
-// createGrid creates the main grid layout
-func (ui *UI) createGrid() {
-	if ui.headerHidden {
-		ui.grid = tview.NewGrid().SetRows(1, 0, 1).SetColumns(0)
-		ui.grid.AddItem(ui.currentDirLabel, 0, 0, 1, 1, 0, 0, false).
-			AddItem(ui.table, 1, 0, 1, 1, 0, 0, true).
-			AddItem(ui.footer, 2, 0, 1, 1, 0, 0, false)
-	} else {
-		ui.grid = tview.NewGrid().SetRows(1, 1, 0, 1).SetColumns(0)
-		ui.grid.AddItem(ui.header, 0, 0, 1, 1, 0, 0, false).
-			AddItem(ui.currentDirLabel, 1, 0, 1, 1, 0, 0, false).
-			AddItem(ui.table, 2, 0, 1, 1, 0, 0, true).
-			AddItem(ui.footer, 3, 0, 1, 1, 0, 0, false)
+// populateGrid lays out the vertical page grid with optional header and status rows.
+func (ui *UI) populateGrid(grid *tview.Grid, main, status, footer tview.Primitive) {
+	grid.Clear()
+	rows := make([]int, 0, 5)
+	add := func(p tview.Primitive, height int, focus bool) {
+		grid.AddItem(p, len(rows), 0, 1, 1, 0, 0, focus)
+		rows = append(rows, height)
 	}
+	if !ui.headerHidden {
+		add(ui.header, 1, false)
+	}
+	add(ui.currentDirLabel, 1, false)
+	add(main, 0, true)
+	if status != nil {
+		add(status, 1, false)
+	}
+	add(footer, 1, false)
+	grid.SetRows(rows...).SetColumns(0)
+}
+
+func (ui *UI) createGrid() {
+	ui.grid = tview.NewGrid()
+	ui.populateGrid(ui.grid, ui.table, nil, ui.footer)
 }
 
 // apply configures the UI with the settings s.
@@ -257,31 +266,29 @@ func (ui *UI) createGrid() {
 //nolint:gocyclo // a suite of if statements
 func (ui *UI) apply(s *config.Settings) {
 	style := s.TUI.Style
-	for _, c := range []struct {
-		value string
-		set   func(string)
-	}{
-		{style.SelectedRowText, func(c string) { ui.setSelectedTextColor(tcell.GetColor(c)) }},
-		{style.SelectedRowBackground, func(c string) { ui.setSelectedBackgroundColor(tcell.GetColor(c)) }},
-		{style.MarkedText, func(c string) { ui.setMarkedTextColor(tcell.GetColor(c)) }},
-		{style.MarkedBackground, func(c string) { ui.setMarkedBackgroundColor(tcell.GetColor(c)) }},
-		{style.FooterText, ui.setFooterTextColor},
-		{style.FooterBackground, ui.setFooterBackgroundColor},
-		{style.FooterNumber, ui.setFooterNumberColor},
-		{style.HeaderText, ui.setHeaderTextColor},
-		{style.HeaderBackground, ui.setHeaderBackgroundColor},
-		{style.ResultRowNumber, ui.setResultRowNumberColor},
-		{style.ResultRowDirectory, ui.setResultRowDirectoryColor},
-	} {
-		if c.value != "" {
-			c.set(c.value)
-		}
+	if style.SelectedRowText != "" {
+		ui.selectedTextColor = tcell.GetColor(style.SelectedRowText)
 	}
-	if style.HeaderHidden {
-		ui.setHeaderHidden()
+	if style.SelectedRowBackground != "" {
+		ui.selectedBackgroundColor = tcell.GetColor(style.SelectedRowBackground)
 	}
+	if style.MarkedText != "" {
+		ui.markedTextColor = tcell.GetColor(style.MarkedText)
+	}
+	if style.MarkedBackground != "" {
+		ui.markedBackgroundColor = tcell.GetColor(style.MarkedBackground)
+	}
+	setIfNotEmpty(&ui.footerTextColor, style.FooterText)
+	setIfNotEmpty(&ui.footerBackgroundColor, style.FooterBackground)
+	setIfNotEmpty(&ui.footerNumberColor, style.FooterNumber)
+	setIfNotEmpty(&ui.headerTextColor, style.HeaderText)
+	setIfNotEmpty(&ui.headerBackgroundColor, style.HeaderBackground)
+	setIfNotEmpty(&ui.resultRow.NumberColor, style.ResultRowNumber)
+	setIfNotEmpty(&ui.resultRow.DirectoryColor, style.ResultRowDirectory)
+
+	ui.headerHidden = style.HeaderHidden
 	if style.CurrentItemNameMaxLen > 0 {
-		ui.setCurrentItemNameMaxLen(style.CurrentItemNameMaxLen)
+		ui.currentItemNameMaxLen = style.CurrentItemNameMaxLen
 	}
 	ui.useOldSizeBar = style.OldSizeBar
 	ui.showBarPercentage = style.ShowBarPercentage
@@ -295,7 +302,7 @@ func (ui *UI) apply(s *config.Settings) {
 	ui.collapsePath = s.Display.CollapsePath
 
 	if s.TUI.ChangeCwd {
-		ui.setChangeCwdFn(os.Chdir)
+		ui.changeCwdFn = os.Chdir
 	}
 	ui.noDelete = s.Delete.Disabled
 	ui.noViewFile = s.TUI.NoViewFile
@@ -304,7 +311,7 @@ func (ui *UI) apply(s *config.Settings) {
 	ui.ctrlCQuits = s.TUI.CtrlCQuits
 	ui.deleteInParallel = s.Delete.InParallel
 	if s.Delete.TrashCommand != "" {
-		ui.setTrashCommand(s.Delete.TrashCommand)
+		ui.trasher = remove.TrashCommand(s.Delete.TrashCommand)
 	}
 	ui.shellBin = s.TUI.Shell
 	ui.browseParentDirs = s.TUI.BrowseParentDirs
@@ -314,103 +321,10 @@ func (ui *UI) apply(s *config.Settings) {
 	}
 }
 
-// setSelectedTextColor sets the color for the highlighted selected text
-func (ui *UI) setSelectedTextColor(color tcell.Color) {
-	ui.selectedTextColor = color
-}
-
-// setSelectedBackgroundColor sets the color for the highlighted selected text
-func (ui *UI) setSelectedBackgroundColor(color tcell.Color) {
-	ui.selectedBackgroundColor = color
-}
-
-// setMarkedTextColor sets the text color for marked items
-func (ui *UI) setMarkedTextColor(color tcell.Color) {
-	ui.markedTextColor = color
-}
-
-// setMarkedBackgroundColor sets the background color for marked items
-func (ui *UI) setMarkedBackgroundColor(color tcell.Color) {
-	ui.markedBackgroundColor = color
-}
-
-// setFooterTextColor sets the color for the footer text
-func (ui *UI) setFooterTextColor(color string) {
-	ui.footerTextColor = color
-}
-
-// setFooterBackgroundColor sets the color for the footer background
-func (ui *UI) setFooterBackgroundColor(color string) {
-	ui.footerBackgroundColor = color
-}
-
-// setFooterNumberColor sets the color for the footer number
-func (ui *UI) setFooterNumberColor(color string) {
-	ui.footerNumberColor = color
-}
-
-// setHeaderTextColor sets the color for the header text
-func (ui *UI) setHeaderTextColor(color string) {
-	ui.headerTextColor = color
-}
-
-// setHeaderBackgroundColor sets the color for the header background
-func (ui *UI) setHeaderBackgroundColor(color string) {
-	ui.headerBackgroundColor = color
-}
-
-// setHeaderHidden sets the flag to hide the header
-func (ui *UI) setHeaderHidden() {
-	ui.headerHidden = true
-}
-
-// setResultRowDirectoryColor sets the color for the result row directory
-func (ui *UI) setResultRowDirectoryColor(color string) {
-	ui.resultRow.DirectoryColor = color
-}
-
-// setResultRowNumberColor sets the color for the result row number
-func (ui *UI) setResultRowNumberColor(color string) {
-	ui.resultRow.NumberColor = color
-}
-
-// setCurrentItemNameMaxLen sets the maximum length of the path of the currently processed item
-// to be shown in the progress modal
-func (ui *UI) setCurrentItemNameMaxLen(maxLen int) {
-	ui.currentItemNameMaxLen = maxLen
-}
-
-// setOldSizeBar uses the old size bar (# chars) instead of the new one (unicode block elements)
-func (ui *UI) setOldSizeBar() {
-	ui.useOldSizeBar = true
-}
-
-// setShowBarPercentage shows the numeric usage percentage next to the size bar
-func (ui *UI) setShowBarPercentage() {
-	ui.showBarPercentage = true
-}
-
-// setShowItemCountBar shows a bar next to the item count column, drawn in
-// proportion to the item counts of the sibling items. It only takes effect
-// while the item count column itself is visible (the "c" key).
-func (ui *UI) setShowItemCountBar() {
-	ui.showItemCountBar = true
-}
-
-// setChangeCwdFn sets function that can be used to change current working dir
-// during dir browsing
-func (ui *UI) setChangeCwdFn(fn func(string) error) {
-	ui.changeCwdFn = fn
-}
-
-// setDeleteInParallel sets the flag to delete files in parallel
-func (ui *UI) setDeleteInParallel() {
-	ui.deleteInParallel = true
-}
-
-// setTrashCommand replaces the built-in trash with an external command
-func (ui *UI) setTrashCommand(command string) {
-	ui.trasher = remove.TrashCommand(command)
+func setIfNotEmpty(dst *string, val string) {
+	if val != "" {
+		*dst = val
+	}
 }
 
 // StartUILoop starts tview application
@@ -488,6 +402,7 @@ func (ui *UI) handleSignalEvent(event *tcell.EventKey) {
 
 // quitNow shuts the app down straight away, without asking for confirmation.
 func (ui *UI) quitNow() {
+	clearTerminalProgress()
 	ui.printMarkedPaths()
 	ui.app.Stop()
 }
@@ -508,73 +423,6 @@ func (ui *UI) cancelScan() bool {
 	}
 	ui.progress.SetText(stopping)
 	return true
-}
-
-// setConfirmQuit sets whether gdu asks for confirmation before quitting
-// after a scan that took a noticeable amount of time
-func (ui *UI) setConfirmQuit(value bool) {
-	ui.confirmQuit = value
-}
-
-// setCtrlCQuits makes Ctrl+C quit gdu during a scan instead of stopping the
-// scan and keeping the results found so far. Esc always stops the scan,
-// regardless of this setting.
-func (ui *UI) setCtrlCQuits() {
-	ui.ctrlCQuits = true
-}
-
-// setShowItemCount sets the flag to show number of items in directory
-func (ui *UI) setShowItemCount() {
-	ui.showItemCount = true
-}
-
-// setShowMTime sets the flag to show last modification time of items in directory
-func (ui *UI) setShowMTime() {
-	ui.showMtime = true
-}
-
-// setShowSymlinkTarget enables displaying the symlink target (name -> target)
-func (ui *UI) setShowSymlinkTarget(value bool) {
-	ui.showSymlinkTarget = value
-}
-
-// setNoDelete disables all write operations
-func (ui *UI) setNoDelete() {
-	ui.noDelete = true
-}
-
-// setNoSpawnShell disables shell spawning
-func (ui *UI) setNoSpawnShell() {
-	ui.noSpawnShell = true
-}
-
-// setShellBin sets the shell binary spawned by the b key.
-func (ui *UI) setShellBin(path string) {
-	ui.shellBin = path
-}
-
-func (ui *UI) setNoViewFile() {
-	ui.noViewFile = true
-}
-
-// setNoDelete disables delete when time filters are active
-func (ui *UI) setNoDeleteWithFilter() {
-	ui.noDeleteWithFilter = true
-}
-
-// setBrowseParentDirs enables navigating above the launch directory
-func (ui *UI) setBrowseParentDirs() {
-	ui.browseParentDirs = true
-}
-
-// setCollapsePath sets the flag to collapse paths
-func (ui *UI) setCollapsePath(value bool) {
-	ui.collapsePath = value
-}
-
-// setShowDiskProgressBar sets whether to show a progress bar when scanning a whole disk
-func (ui *UI) setShowDiskProgressBar(value bool) {
-	ui.showDiskProgressBar = value
 }
 
 // setDeleteInBackground sets the flag to delete files in background
@@ -778,7 +626,7 @@ func (ui *UI) setTimeFilterWithInfo(tf *timefilter.TimeFilter, loc *time.Locatio
 	ui.timeFilterLoc = loc
 
 	if tf != nil && !tf.IsEmpty() && !ui.isDeleteAllowedWithFilter() {
-		ui.setNoDeleteWithFilter()
+		ui.noDeleteWithFilter = true
 	}
 }
 

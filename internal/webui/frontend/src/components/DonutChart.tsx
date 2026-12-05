@@ -58,14 +58,13 @@ export function DonutChart({
               const dashOffset = -offsetFraction * CIRCUMFERENCE;
               offsetFraction += fraction;
 
-              const key = slice.node ? slice.node.path : '__other__';
               const isHovered = hoveredPath !== null && slice.node?.path === hoveredPath;
               const dimmed = hoveredPath !== null && !isHovered;
               const clickable = slice.node?.isDir ?? false;
 
               return (
                 <circle
-                  key={key}
+                  key={slice.key}
                   className="donut-slice"
                   cx={CENTER}
                   cy={CENTER}

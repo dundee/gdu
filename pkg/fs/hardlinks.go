@@ -55,18 +55,30 @@ func (h *HardLinks) Remove(path, separator string) (found, removedCounted bool, 
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	prefix := path
+	if !strings.HasSuffix(prefix, separator) {
+		prefix += separator
+	}
 	for key, group := range h.groups {
-		kept := group[:0:0]
+		var kept Files
 		counted := false
+		matched := false
 		for i, item := range group {
 			itemPath := item.GetPath()
-			if itemPath == path || strings.HasPrefix(itemPath, path+separator) {
+			if itemPath == path || strings.HasPrefix(itemPath, prefix) {
+				if !matched {
+					matched = true
+					kept = make(Files, 0, len(group)-1)
+					kept = append(kept, group[:i]...)
+				}
 				counted = counted || i == 0
 				continue
 			}
-			kept = append(kept, item)
+			if matched {
+				kept = append(kept, item)
+			}
 		}
-		if len(kept) == len(group) {
+		if !matched {
 			continue
 		}
 		found = true

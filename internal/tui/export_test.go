@@ -85,13 +85,17 @@ func TestExportAnalysis(t *testing.T) {
 	}
 }
 
-func TestExportAnalysisHandlesEncodeError(t *testing.T) {
+func TestExportAnalysisKeepsExistingFileOnEncodeError(t *testing.T) {
 	simScreen := testapp.CreateSimScreen()
 	defer simScreen.Fini()
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
 	ui.done = make(chan struct{})
 	ui.exportName = filepath.Join(t.TempDir(), "export.json")
+	const previous = `[1,2,{"progname":"gdu"},[{"name":"previous"}]]`
+	if !assert.NoError(t, os.WriteFile(ui.exportName, []byte(previous), 0o600)) {
+		return
+	}
 	ui.session.SetRoot(errorExportItem{err: errors.New("encode failed")})
 
 	ui.exportAnalysis()
@@ -101,6 +105,9 @@ func TestExportAnalysisHandlesEncodeError(t *testing.T) {
 		draw()
 	}
 	assert.True(t, ui.pages.HasPage("error"))
+	got, err := os.ReadFile(ui.exportName)
+	assert.NoError(t, err)
+	assert.Equal(t, previous, string(got))
 }
 
 func TestExportAnalysisEsc(t *testing.T) {

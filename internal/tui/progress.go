@@ -40,7 +40,7 @@ func (ui *UI) progressObserver(deviceSize int64, showDiskProgress bool) session.
 		}
 
 		if showDiskProgress {
-			percent := int(p.TotalUsage * 100 / deviceSize)
+			percent := max(0, min(100, int(p.TotalUsage*100/deviceSize)))
 			writeTerminalProgress(percent)
 			if ui.progressBar != nil {
 				ui.progressBar.SetProgress(percent)

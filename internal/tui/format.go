@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"math"
 
 	"github.com/dundee/gdu/v6/internal/common"
 	"github.com/dundee/gdu/v6/pkg/fs"
@@ -269,68 +268,11 @@ func (ui *UI) formatSize(size int64, reverseColor, transparentBg bool) string {
 	if formatted, ok := ui.FormatBlockSize(size); ok {
 		return formatted + color
 	}
-	if ui.UseSIPrefix {
-		return formatWithDecPrefix(size, color)
-	}
-	return formatWithBinPrefix(float64(size), color)
+	val, unit := common.SplitSize(size, ui.UseSIPrefix)
+	return val + color + unit
 }
 
 func (ui *UI) formatCount(count int64) string {
-	row := ""
-	color := defaultColor
-	count64 := float64(count)
-
-	switch {
-	case count64 >= common.G:
-		row += fmt.Sprintf("%.1f%sG", float64(count)/float64(common.G), color)
-	case count64 >= common.M:
-		row += fmt.Sprintf("%.1f%sM", float64(count)/float64(common.M), color)
-	case count64 >= common.K:
-		row += fmt.Sprintf("%.1f%sk", float64(count)/float64(common.K), color)
-	default:
-		row += fmt.Sprintf("%d%s", count, color)
-	}
-	return row
-}
-
-func formatWithBinPrefix(fsize float64, color string) string {
-	asize := math.Abs(fsize)
-
-	switch {
-	case asize >= common.Ei:
-		return fmt.Sprintf("%.1f%s EiB", fsize/common.Ei, color)
-	case asize >= common.Pi:
-		return fmt.Sprintf("%.1f%s PiB", fsize/common.Pi, color)
-	case asize >= common.Ti:
-		return fmt.Sprintf("%.1f%s TiB", fsize/common.Ti, color)
-	case asize >= common.Gi:
-		return fmt.Sprintf("%.1f%s GiB", fsize/common.Gi, color)
-	case asize >= common.Mi:
-		return fmt.Sprintf("%.1f%s MiB", fsize/common.Mi, color)
-	case asize >= common.Ki:
-		return fmt.Sprintf("%.1f%s KiB", fsize/common.Ki, color)
-	default:
-		return fmt.Sprintf("%d%s B", int64(fsize), color)
-	}
-}
-
-func formatWithDecPrefix(size int64, color string) string {
-	fsize := float64(size)
-	asize := math.Abs(fsize)
-	switch {
-	case asize >= common.E:
-		return fmt.Sprintf("%.1f%s EB", fsize/common.E, color)
-	case asize >= common.P:
-		return fmt.Sprintf("%.1f%s PB", fsize/common.P, color)
-	case asize >= common.T:
-		return fmt.Sprintf("%.1f%s TB", fsize/common.T, color)
-	case asize >= common.G:
-		return fmt.Sprintf("%.1f%s GB", fsize/common.G, color)
-	case asize >= common.M:
-		return fmt.Sprintf("%.1f%s MB", fsize/common.M, color)
-	case asize >= common.K:
-		return fmt.Sprintf("%.1f%s kB", fsize/common.K, color)
-	default:
-		return fmt.Sprintf("%d%s B", size, color)
-	}
+	val, unit := common.SplitCount(count)
+	return val + defaultColor + unit
 }

@@ -12,6 +12,7 @@ import {
 interface CategoryLegendProps {
   projection: Projection;
   categories: CategoriesResponse | null;
+  error?: string | null;
   apparent: boolean;
   useSIPrefix: boolean;
   filter: Category | null;
@@ -28,6 +29,7 @@ function Swatch({ color }: { color: string }) {
 export function CategoryLegend({
   projection,
   categories,
+  error,
   apparent,
   useSIPrefix,
   filter,
@@ -50,7 +52,7 @@ export function CategoryLegend({
     );
   }
   if (!categories) {
-    return <div className="legend legend-loading">Classifying…</div>;
+    return <div className="legend legend-loading">{error ? 'Categories unavailable' : 'Classifying…'}</div>;
   }
 
   const total = amountValue(categories.total, apparent);

@@ -130,8 +130,9 @@ func (a *BaseAnalyzer) GetCurrentDir() Node {
 
 // GetProgress returns the progress of the running scan, or of the last one.
 func (a *BaseAnalyzer) GetProgress() Progress {
+	name, _ := a.progressCurrentItemName.Load().(string)
 	return Progress{
-		CurrentItemName: a.progressCurrentItemName.Load().(string),
+		CurrentItemName: name,
 		ItemCount:       a.progressItemCount.Load(),
 		TotalUsage:      a.progressTotalUsage.Load(),
 	}

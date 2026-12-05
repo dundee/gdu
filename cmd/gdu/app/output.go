@@ -135,8 +135,11 @@ func (o *outputFile) Close() error {
 
 // discard removes the temporary file and returns err.
 func (o *outputFile) discard(err error) error {
-	o.file.Close()
-	os.Remove(o.file.Name())
+	if o.file != nil {
+		o.file.Close()
+		os.Remove(o.file.Name())
+		o.file = nil
+	}
 	o.err = err
 	return err
 }

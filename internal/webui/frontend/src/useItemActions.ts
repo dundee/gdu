@@ -54,10 +54,9 @@ export function useItemActions(): ItemActions {
         setLoadError(noActionTokenMessage);
         return;
       }
-      if (deletionStateOf(deletions, node.path)) {
+      if (!beginDeletion(node)) {
         return;
       }
-      beginDeletion(node);
       let error: string | null = null;
       try {
         await deleteNode(node.path, actionToken, mode);
@@ -71,7 +70,7 @@ export function useItemActions(): ItemActions {
         setLoadError(error);
       }
     },
-    [actionToken, deletions, beginDeletion, settleDeletion, setLoadError],
+    [actionToken, beginDeletion, settleDeletion, setLoadError],
   );
 
   const reveal = useCallback(

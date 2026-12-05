@@ -41,9 +41,9 @@ func TestHelpNoSpawnShell(t *testing.T) {
 	defer simScreen.Fini()
 
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{Colors: true, ApparentSize: true}})
-	ui.setNoDelete()
-	ui.setNoSpawnShell()
-	ui.setNoViewFile()
+	ui.noDelete = true
+	ui.noSpawnShell = true
+	ui.noViewFile = true
 	ui.showHelp()
 
 	assert.True(t, ui.pages.HasPage("help"))
@@ -101,7 +101,7 @@ func TestCollapsePathFlag(t *testing.T) {
 	assert.NotContains(t, cell.Text, "deepest")
 
 	// Enable flag -> Should collapse
-	ui.setCollapsePath(true)
+	ui.collapsePath = true
 	ui.showDir()
 	cell = ui.table.GetCell(0, 0)
 	assert.Contains(t, cell.Text, "middle/deepest")

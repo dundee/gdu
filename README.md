@@ -376,7 +376,7 @@ echo "no-color: true" >> ~/.gdu.yaml
 
 ```
 sorting:
-    by: name // size, name, itemCount, mtime
+    by: name # size, name, itemCount, mtime
     order: desc
 ```
 

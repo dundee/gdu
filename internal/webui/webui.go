@@ -35,7 +35,6 @@ type UI struct {
 	revealPath  func(string) error
 	actionToken string
 
-	getter  device.DevicesInfoGetter
 	devices device.Devices
 
 	session *session.Session
@@ -112,7 +111,6 @@ func CreateUI(output io.Writer, analyzer analyze.Analyzer, s *config.Settings) (
 
 // ListDevices loads mounted devices so they can be served to the browser.
 func (ui *UI) ListDevices(getter device.DevicesInfoGetter) error {
-	ui.getter = getter
 	devices, err := getter.GetDevicesInfo()
 	if err != nil {
 		return err
@@ -133,6 +131,9 @@ func (ui *UI) AnalyzePath(path string, _ fs.Item) error {
 // AnalyzePaths scans several roots and serves them under a virtual top level
 // dir.
 func (ui *UI) AnalyzePaths(paths []string) error {
+	if len(paths) == 0 {
+		return nil
+	}
 	if len(paths) == 1 {
 		return ui.AnalyzePath(paths[0], nil)
 	}
@@ -153,7 +154,9 @@ func (ui *UI) scan(paths []string, shownPath string) {
 		root := ui.session.Scan(context.Background(), paths, ui.observeProgress)
 
 		ui.mu.Lock()
-		ui.topDirPath = root.GetPath()
+		if root != nil {
+			ui.topDirPath = root.GetPath()
+		}
 		ui.scanning = false
 		ui.mu.Unlock()
 		ui.treeChanged()

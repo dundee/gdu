@@ -278,3 +278,20 @@ func TestReadAnalysisSharedUsage(t *testing.T) {
 	assert.Equal(t, int64(4096), clone.Usage)
 	assert.Equal(t, int64(4096), clone.SharedUsage)
 }
+
+func TestReadAnalysisFalseBooleanFlagsIgnored(t *testing.T) {
+	buff := bytes.NewBufferString(`
+		[1,2,{"progname":"gdu","progver":"development","timestamp":1626806293},
+		[{"name":"/home/xxx"},
+		{"name":"regular","asize":10,"notreg":false,"hlnkc":false},
+		{"name":"link","asize":10,"notreg":true},
+		{"name":"hardlink","asize":10,"ino":42,"hlnkc":true}]]
+	`)
+
+	dir, err := ReadAnalysis(buff)
+	require.NoError(t, err)
+	require.Len(t, dir.Files, 3)
+	assert.Equal(t, ' ', dir.Files[0].GetFlag())
+	assert.Equal(t, '@', dir.Files[1].GetFlag())
+	assert.Equal(t, 'H', dir.Files[2].GetFlag())
+}

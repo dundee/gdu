@@ -6,9 +6,10 @@ import "sync"
 // buffered channel and receive the latest status messages. The most recent
 // message is retained so newly connected clients get the current state at once.
 type hub struct {
-	mu   sync.Mutex
-	subs map[chan string]struct{}
-	last string
+	mu     sync.Mutex
+	subs   map[chan string]struct{}
+	last   string
+	closed bool
 }
 
 func newHub() *hub {
@@ -20,7 +21,11 @@ func newHub() *hub {
 func (h *hub) subscribe() (events chan string, last string) {
 	events = make(chan string, 8)
 	h.mu.Lock()
-	h.subs[events] = struct{}{}
+	if h.closed {
+		close(events)
+	} else {
+		h.subs[events] = struct{}{}
+	}
 	last = h.last
 	h.mu.Unlock()
 	return events, last
@@ -46,6 +51,18 @@ func (h *hub) publish(msg string) {
 		case ch <- msg:
 		default:
 		}
+	}
+	h.mu.Unlock()
+}
+
+// closeAll closes every active subscriber channel so open SSE handlers exit
+// immediately when the server shuts down.
+func (h *hub) closeAll() {
+	h.mu.Lock()
+	h.closed = true
+	for ch := range h.subs {
+		delete(h.subs, ch)
+		close(ch)
 	}
 	h.mu.Unlock()
 }

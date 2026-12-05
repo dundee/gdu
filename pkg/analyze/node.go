@@ -41,6 +41,13 @@ type changeableDir interface {
 	RemoveFile(item fs.Item)
 }
 
+// replaceableDir is a directory that replaces an entry on its own, such as
+// one that updates the entry's row in a database.
+type replaceableDir interface {
+	fs.Item
+	replaceFile(old, entry fs.Item) error
+}
+
 // ErrNotChangeable is returned when changing an item of a tree that cannot
 // change, such as the entries of a browsed archive.
 var ErrNotChangeable = errors.New("the tree cannot be changed here")
@@ -59,7 +66,14 @@ func RemoveEntry(dir, item fs.Item) error {
 // ReplaceEntry puts entry in the place of old, an entry of dir, and counts
 // it in the totals of dir and its ancestors instead of old.
 func ReplaceEntry(dir, old, entry fs.Item) error {
+	if r, ok := dir.(replaceableDir); ok {
+		return r.replaceFile(old, entry)
+	}
 	d, ok := dir.(changeableDir)
+	if !ok {
+		return fmt.Errorf("replacing %s: %w", old.GetPath(), ErrNotChangeable)
+	}
+	holder, ok := dir.(statsHolder)
 	if !ok {
 		return fmt.Errorf("replacing %s: %w", old.GetPath(), ErrNotChangeable)
 	}
@@ -71,17 +85,15 @@ func ReplaceEntry(dir, old, entry fs.Item) error {
 	// Keep the entry where it was. Removing it and appending the replacement
 	// makes the replacement the last child, and the next totals then charge
 	// a hard link to whichever sibling is now first.
-	switch holder := dir.(type) {
+	switch dir := dir.(type) {
 	case *StoredDir:
-		replaceEntry(holder, &holder.Files, old, entry)
+		replaceEntry(dir, &dir.Files, old, entry)
 	case *Dir:
-		replaceEntry(holder, &holder.Files, old, entry)
+		replaceEntry(dir, &dir.Files, old, entry)
 	default:
 		d.RemoveFile(old)
 		d.AddFile(entry)
-		if h, ok := dir.(statsHolder); ok {
-			adjustChain(h, entry.GetItemCount(), entry.GetSize(), entry.GetUsage())
-		}
+		adjustChain(holder, entry.GetItemCount(), entry.GetSize(), entry.GetUsage())
 	}
 	return nil
 }
@@ -118,15 +130,16 @@ func setParent(item, parent fs.Item) {
 }
 
 var (
-	_ treeItem      = (*File)(nil)
-	_ treeItem      = (*Dir)(nil)
-	_ treeItem      = (*StoredDir)(nil)
-	_ treeItem      = (*SqliteItem)(nil)
-	_ treeItem      = (*ZipDir)(nil)
-	_ treeItem      = (*ZipFile)(nil)
-	_ treeItem      = (*TarDir)(nil)
-	_ treeItem      = (*TarFile)(nil)
-	_ changeableDir = (*Dir)(nil)
-	_ changeableDir = (*StoredDir)(nil)
-	_ changeableDir = (*SqliteItem)(nil)
+	_ treeItem       = (*File)(nil)
+	_ treeItem       = (*Dir)(nil)
+	_ treeItem       = (*StoredDir)(nil)
+	_ treeItem       = (*SqliteItem)(nil)
+	_ treeItem       = (*ZipDir)(nil)
+	_ treeItem       = (*ZipFile)(nil)
+	_ treeItem       = (*TarDir)(nil)
+	_ treeItem       = (*TarFile)(nil)
+	_ changeableDir  = (*Dir)(nil)
+	_ changeableDir  = (*StoredDir)(nil)
+	_ changeableDir  = (*SqliteItem)(nil)
+	_ replaceableDir = (*SqliteItem)(nil)
 )

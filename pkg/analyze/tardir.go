@@ -39,11 +39,6 @@ func (tf *TarFile) GetType() string {
 	return "TarFile"
 }
 
-// EncodeJSON encodes tar file to JSON
-func (tf *TarFile) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttributes) error {
-	return tf.File.EncodeJSON(writer, topLevel, attributes)
-}
-
 // itemStats returns the totals of the directory, computed when the archive
 // was opened (see finishArchive)
 func (td *TarDir) itemStats(*fs.HardLinks, bool) (itemCount, size, usage int64) {
@@ -53,16 +48,6 @@ func (td *TarDir) itemStats(*fs.HardLinks, bool) (itemCount, size, usage int64) 
 // GetType returns type of tar directory
 func (td *TarDir) GetType() string {
 	return "TarDirectory"
-}
-
-// IsDir returns true for TarDir
-func (td *TarDir) IsDir() bool {
-	return true
-}
-
-// EncodeJSON encodes tar directory to JSON
-func (td *TarDir) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttributes) error {
-	return td.Dir.EncodeJSON(writer, topLevel, attributes)
 }
 
 // GetPath returns the virtual path for tar directory

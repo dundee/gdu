@@ -113,7 +113,7 @@ func (ui *UI) ListDevices(getter device.DevicesInfoGetter) error {
 		return err
 	}
 
-	maxDeviceNameLength := maxInt(maxLength(
+	maxDeviceNameLength := max(maxLength(
 		devices,
 		func(device *device.Device) string { return device.Name },
 	), len("Devices"))
@@ -148,7 +148,10 @@ func (ui *UI) ListDevices(getter device.DevicesInfoGetter) error {
 	)
 
 	for _, device := range devices {
-		usedPercent := math.Round(float64(device.Size-device.Free) / float64(device.Size) * 100)
+		var usedPercent float64
+		if device.Size > 0 {
+			usedPercent = math.Round(float64(device.Size-device.Free) / float64(device.Size) * 100)
+		}
 
 		fmt.Fprintf(
 			ui.output,
@@ -521,18 +524,8 @@ func emptyRow(width int) string {
 }
 
 func (ui *UI) formatCount(count int64) string {
-	count64 := float64(count)
-
-	switch {
-	case count64 >= common.G:
-		return ui.red.Sprintf("%.1f", float64(count)/float64(common.G)) + "G"
-	case count64 >= common.M:
-		return ui.red.Sprintf("%.1f", float64(count)/float64(common.M)) + "M"
-	case count64 >= common.K:
-		return ui.red.Sprintf("%.1f", float64(count)/float64(common.K)) + "k"
-	default:
-		return ui.red.Sprintf("%d", count)
-	}
+	val, unit := common.SplitCount(count)
+	return ui.red.Sprint(val) + unit
 }
 
 func (ui *UI) formatSize(size int64) string {
@@ -546,54 +539,8 @@ func (ui *UI) formatSize(size int64) string {
 		val := float64(size) / ui.fixedBase
 		return ui.orange.Sprintf("%.1f", val) + ui.fixedSuffix
 	}
-	if ui.UseSIPrefix {
-		return ui.formatWithDecPrefix(size)
-	}
-	return ui.formatWithBinPrefix(size)
-}
-
-func (ui *UI) formatWithBinPrefix(size int64) string {
-	fsize := float64(size)
-	asize := math.Abs(fsize)
-
-	switch {
-	case asize >= common.Ei:
-		return ui.orange.Sprintf("%.1f", fsize/common.Ei) + " EiB"
-	case asize >= common.Pi:
-		return ui.orange.Sprintf("%.1f", fsize/common.Pi) + " PiB"
-	case asize >= common.Ti:
-		return ui.orange.Sprintf("%.1f", fsize/common.Ti) + " TiB"
-	case asize >= common.Gi:
-		return ui.orange.Sprintf("%.1f", fsize/common.Gi) + " GiB"
-	case asize >= common.Mi:
-		return ui.orange.Sprintf("%.1f", fsize/common.Mi) + " MiB"
-	case asize >= common.Ki:
-		return ui.orange.Sprintf("%.1f", fsize/common.Ki) + " KiB"
-	default:
-		return ui.orange.Sprintf("%d", size) + " B"
-	}
-}
-
-func (ui *UI) formatWithDecPrefix(size int64) string {
-	fsize := float64(size)
-	asize := math.Abs(fsize)
-
-	switch {
-	case asize >= common.E:
-		return ui.orange.Sprintf("%.1f", fsize/common.E) + " EB"
-	case asize >= common.P:
-		return ui.orange.Sprintf("%.1f", fsize/common.P) + " PB"
-	case asize >= common.T:
-		return ui.orange.Sprintf("%.1f", fsize/common.T) + " TB"
-	case asize >= common.G:
-		return ui.orange.Sprintf("%.1f", fsize/common.G) + " GB"
-	case asize >= common.M:
-		return ui.orange.Sprintf("%.1f", fsize/common.M) + " MB"
-	case asize >= common.K:
-		return ui.orange.Sprintf("%.1f", fsize/common.K) + " kB"
-	default:
-		return ui.orange.Sprintf("%d", size) + " B"
-	}
+	val, unit := common.SplitSize(size, ui.UseSIPrefix)
+	return ui.orange.Sprint(val) + unit
 }
 
 func maxLength(list []*device.Device, keyGetter func(*device.Device) string) int {
@@ -606,11 +553,4 @@ func maxLength(list []*device.Device, keyGetter func(*device.Device) string) int
 		}
 	}
 	return maxLen
-}
-
-func maxInt(x, y int) int {
-	if x > y {
-		return x
-	}
-	return y
 }

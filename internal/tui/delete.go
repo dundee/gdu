@@ -179,8 +179,15 @@ func (ui *UI) deleteTargets(targets []deleteTarget, action DeleteAction) {
 			}
 			if err != nil {
 				msg := "Can't " + action.Verb() + " " + name
+				deleted := targets[:i]
 				ui.app.QueueUpdateDraw(func() {
 					ui.pages.RemovePage(acting)
+					if len(deleted) > 0 {
+						for _, done := range deleted {
+							delete(ui.markedItems, done.item)
+						}
+						ui.showDir()
+					}
 					ui.showErr(msg, err)
 				})
 				if ui.done != nil {

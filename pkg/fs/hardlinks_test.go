@@ -74,4 +74,12 @@ func TestHardLinksRemove(t *testing.T) {
 		assert.Empty(t, next)
 		assert.Empty(t, links.Links(key))
 	})
+	t.Run("root path", func(t *testing.T) {
+		links := newLinks()
+		found, counted, next := links.Remove("/", "/")
+		assert.True(t, found)
+		assert.True(t, counted)
+		assert.Empty(t, next)
+		assert.Empty(t, links.Links(key))
+	})
 }
