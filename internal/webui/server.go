@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -47,9 +48,8 @@ func (ui *UI) serve(ctx context.Context) error {
 	}
 
 	serveDone := make(chan struct{})
-	shutdownDone := make(chan struct{})
-	go func() {
-		defer close(shutdownDone)
+	var shutdownWG sync.WaitGroup
+	shutdownWG.Go(func() {
 		select {
 		case <-ctx.Done():
 		case <-serveDone:
@@ -61,11 +61,11 @@ func (ui *UI) serve(ctx context.Context) error {
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			slog.Warn("webui: shutting down", "err", err)
 		}
-	}()
+	})
 
 	err = srv.Serve(listener)
 	close(serveDone)
-	<-shutdownDone
+	shutdownWG.Wait()
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

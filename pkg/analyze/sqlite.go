@@ -669,7 +669,7 @@ func (i *SqliteItem) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.J
 
 func (i *SqliteItem) encodeDirJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttributes) error {
 	buff := make([]byte, 0, 128)
-	buff = append(buff, []byte(`[{"name":`)...)
+	buff = append(buff, `[{"name":`...)
 
 	name := i.GetName()
 	if topLevel {
@@ -692,11 +692,11 @@ func (i *SqliteItem) encodeDirJSON(writer io.Writer, topLevel bool, attributes f
 	}
 	buff = appendDirSizes(buff, attributes, max(ownUsage, 0), i.GetSize(), i.GetUsage(), i.GetItemCount())
 	if attributes.Includes("mtime") && !i.GetMtime().IsZero() {
-		buff = append(buff, []byte(`,"mtime":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(i.GetMtime().Unix(), 10))...)
+		buff = append(buff, `,"mtime":`...)
+		buff = strconv.AppendInt(buff, i.GetMtime().Unix(), 10)
 	}
 	if i.flag == '!' {
-		buff = append(buff, []byte(`,"read_error":true`)...)
+		buff = append(buff, `,"read_error":true`...)
 	}
 
 	buff = append(buff, '}')
@@ -730,28 +730,30 @@ func (i *SqliteItem) encodeDirJSON(writer io.Writer, topLevel bool, attributes f
 
 func (i *SqliteItem) encodeFileJSON(writer io.Writer, attributes fs.JSONAttributes) error {
 	buff := make([]byte, 0, 128)
-	buff = append(buff, []byte(`{"name":`)...)
+	buff = append(buff, `{"name":`...)
 	if err := addString(&buff, i.GetName()); err != nil {
 		return err
 	}
 	if attributes.Includes("asize") && i.GetSize() > 0 {
-		buff = append(buff, []byte(`,"asize":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(i.GetSize(), 10))...)
+		buff = append(buff, `,"asize":`...)
+		buff = strconv.AppendInt(buff, i.GetSize(), 10)
 	}
 	if attributes.Includes("dsize") && i.GetUsage() > 0 {
-		buff = append(buff, []byte(`,"dsize":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(i.GetUsage(), 10))...)
+		buff = append(buff, `,"dsize":`...)
+		buff = strconv.AppendInt(buff, i.GetUsage(), 10)
 	}
 	if attributes.Includes("mtime") && !i.GetMtime().IsZero() {
-		buff = append(buff, []byte(`,"mtime":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(i.GetMtime().Unix(), 10))...)
+		buff = append(buff, `,"mtime":`...)
+		buff = strconv.AppendInt(buff, i.GetMtime().Unix(), 10)
 	}
 
 	if attributes.Includes("notreg") && i.flag == '@' {
-		buff = append(buff, []byte(`,"notreg":true`)...)
+		buff = append(buff, `,"notreg":true`...)
 	}
 	if attributes.Includes("ino") && i.flag == 'H' {
-		buff = append(buff, []byte(`,"ino":`+strconv.FormatUint(i.mli, 10)+`,"hlnkc":true`)...)
+		buff = append(buff, `,"ino":`...)
+		buff = strconv.AppendUint(buff, i.mli, 10)
+		buff = append(buff, `,"hlnkc":true`...)
 	}
 
 	buff = append(buff, '}')

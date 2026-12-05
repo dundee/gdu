@@ -73,8 +73,7 @@ func TestLegacyMountTableRetainsMountpointExclusion(t *testing.T) {
 func TestUnknownRootFilesystemRetainsMountpointExclusion(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "missing")
 	point := filepath.Join(root, "nested")
-	id := uint64(1)
-	mounts := Devices{{MountPoint: point, FilesystemID: &id}}
+	mounts := Devices{{MountPoint: point, FilesystemID: new(uint64(1))}}
 
 	assert.Equal(t, []string{point}, GetNestedMountpointsPaths(root, mounts))
 }

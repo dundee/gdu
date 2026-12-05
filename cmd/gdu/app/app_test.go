@@ -616,12 +616,10 @@ func TestAnalyzePathNoUnicode(t *testing.T) {
 func TestAnalyzePathWithExport(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
-	defer func() {
-		os.Remove("output.json")
-	}()
+	outFile := filepath.Join(t.TempDir(), "output.json")
 
 	out, err := runApp(
-		&Flags{LogFile: "/dev/null", OutputFile: "output.json"},
+		&Flags{LogFile: "/dev/null", OutputFile: outFile},
 		[]string{"test_dir"},
 		true,
 		testdev.DevicesInfoGetterMock{},
@@ -634,12 +632,12 @@ func TestAnalyzePathWithExport(t *testing.T) {
 func TestAnalyzePathWithCustomizedExport(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
-	defer os.Remove("output.json")
+	outFile := filepath.Join(t.TempDir(), "output.json")
 
 	out, err := runApp(
 		&Flags{
 			LogFile:     "/dev/null",
-			OutputFile:  "output.json",
+			OutputFile:  outFile,
 			OutputAttrs: "asize,dsize",
 		},
 		[]string{"test_dir"},
@@ -650,7 +648,7 @@ func TestAnalyzePathWithCustomizedExport(t *testing.T) {
 	assert.Empty(t, out)
 	assert.NoError(t, err)
 
-	content, err := os.ReadFile("output.json")
+	content, err := os.ReadFile(outFile)
 	assert.NoError(t, err)
 
 	var report []any
@@ -704,12 +702,10 @@ func TestOutputAttributesRejectUnknownAttribute(t *testing.T) {
 func TestAnalyzePathWithExportAndTop(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
-	defer func() {
-		os.Remove("output.json")
-	}()
+	outFile := filepath.Join(t.TempDir(), "output.json")
 
 	out, err := runApp(
-		&Flags{LogFile: "/dev/null", OutputFile: "output.json", Top: 2},
+		&Flags{LogFile: "/dev/null", OutputFile: outFile, Top: 2},
 		[]string{"test_dir"},
 		false,
 		testdev.DevicesInfoGetterMock{},
@@ -718,7 +714,7 @@ func TestAnalyzePathWithExportAndTop(t *testing.T) {
 	assert.Empty(t, out)
 	assert.Nil(t, err)
 
-	content, err := os.ReadFile("output.json")
+	content, err := os.ReadFile(outFile)
 	assert.Nil(t, err)
 	assert.Contains(t, string(content), `"name":"file"`)
 	assert.Contains(t, string(content), `"name":"file2"`)
@@ -728,12 +724,10 @@ func TestAnalyzePathWithExportAndTop(t *testing.T) {
 func TestAnalyzePathWithExportAndDepth(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
-	defer func() {
-		os.Remove("output.json")
-	}()
+	outFile := filepath.Join(t.TempDir(), "output.json")
 
 	out, err := runApp(
-		&Flags{LogFile: "/dev/null", OutputFile: "output.json", Depth: 1},
+		&Flags{LogFile: "/dev/null", OutputFile: outFile, Depth: 1},
 		[]string{"test_dir"},
 		false,
 		testdev.DevicesInfoGetterMock{},
@@ -742,7 +736,7 @@ func TestAnalyzePathWithExportAndDepth(t *testing.T) {
 	assert.Empty(t, out)
 	assert.Nil(t, err)
 
-	content, err := os.ReadFile("output.json")
+	content, err := os.ReadFile(outFile)
 	assert.Nil(t, err)
 	assert.Contains(t, string(content), `"name":"nested"`)
 	assert.NotContains(t, string(content), `"name":"subnested"`)
@@ -753,12 +747,10 @@ func TestAnalyzePathWithExportAndDepth(t *testing.T) {
 func TestAnalyzePathWithExportAndSummarize(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
-	defer func() {
-		os.Remove("output.json")
-	}()
+	outFile := filepath.Join(t.TempDir(), "output.json")
 
 	out, err := runApp(
-		&Flags{LogFile: "/dev/null", OutputFile: "output.json", Summarize: true},
+		&Flags{LogFile: "/dev/null", OutputFile: outFile, Summarize: true},
 		[]string{"test_dir"},
 		false,
 		testdev.DevicesInfoGetterMock{},
@@ -767,7 +759,7 @@ func TestAnalyzePathWithExportAndSummarize(t *testing.T) {
 	assert.Empty(t, out)
 	assert.Nil(t, err)
 
-	content, err := os.ReadFile("output.json")
+	content, err := os.ReadFile(outFile)
 	assert.Nil(t, err)
 	assert.Contains(t, string(content), "test_dir")
 	assert.NotContains(t, string(content), `"name":"nested"`)
@@ -970,12 +962,10 @@ func TestListDevices(t *testing.T) {
 func TestListDevicesToFile(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
-	defer func() {
-		os.Remove("output.json")
-	}()
+	outFile := filepath.Join(t.TempDir(), "output.json")
 
 	out, err := runApp(
-		&Flags{LogFile: "/dev/null", ShowDisks: true, OutputFile: "output.json"},
+		&Flags{LogFile: "/dev/null", ShowDisks: true, OutputFile: outFile},
 		[]string{},
 		false,
 		testdev.DevicesInfoGetterMock{},

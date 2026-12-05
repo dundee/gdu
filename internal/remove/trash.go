@@ -3,6 +3,7 @@
 package remove
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -89,7 +90,7 @@ func MoveItemToTrash(item fs.Item) (moved bool, err error) {
 
 		if err := movePath(absSrc, destPath); err != nil {
 			_ = trashOS.remove(infoPath) //nolint:errcheck // Best-effort rollback.
-			if os.IsExist(err) {
+			if errors.Is(err, os.ErrExist) {
 				// Destination appeared after reservation; pick another name.
 				continue
 			}
@@ -114,7 +115,7 @@ func trashDir() (string, error) {
 }
 
 func reserveTrashInfo(filesDir, infoDir, base, absSrc string) (name, infoPath string, err error) {
-	for attempt := 0; attempt <= 10000; attempt++ {
+	for attempt := range 10001 {
 		candidate := base
 		if attempt > 0 {
 			candidate = fmt.Sprintf("%s.%d", base, attempt+1)
@@ -123,13 +124,13 @@ func reserveTrashInfo(filesDir, infoDir, base, absSrc string) (name, infoPath st
 		destPath := filepath.Join(filesDir, candidate)
 		if _, err := trashOS.lstat(destPath); err == nil {
 			continue
-		} else if !os.IsNotExist(err) {
+		} else if !errors.Is(err, os.ErrNotExist) {
 			return "", "", err
 		}
 
 		infoPath := filepath.Join(infoDir, candidate+".trashinfo")
 		err := writeTrashInfo(infoPath, absSrc)
-		if os.IsExist(err) {
+		if errors.Is(err, os.ErrExist) {
 			continue
 		}
 		if err != nil {
@@ -139,7 +140,7 @@ func reserveTrashInfo(filesDir, infoDir, base, absSrc string) (name, infoPath st
 		// The exclusive trashinfo file reserves this name among compliant
 		// trash implementations. Recheck files/ to avoid clobbering stale
 		// entries that have no corresponding trashinfo file.
-		if _, err := trashOS.lstat(destPath); os.IsNotExist(err) {
+		if _, err := trashOS.lstat(destPath); errors.Is(err, os.ErrNotExist) {
 			return candidate, infoPath, nil
 		} else if err != nil {
 			_ = trashOS.remove(infoPath) //nolint:errcheck // Best-effort rollback.
@@ -195,7 +196,7 @@ func movePath(src, dst string) error {
 	if err == nil {
 		return nil
 	}
-	if os.IsExist(err) || !isEXDEV(err) {
+	if errors.Is(err, os.ErrExist) || !isEXDEV(err) {
 		return err
 	}
 	if err := copyRecursively(src, dst); err != nil {

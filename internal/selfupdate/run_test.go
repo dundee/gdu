@@ -21,7 +21,7 @@ func (m selfUpdaterMock) Update(context.Context) (Result, error) {
 func TestSelfUpdateDisabledInDevelopmentBuild(t *testing.T) {
 	buff := &bytes.Buffer{}
 
-	outcome, err := Run(context.Background(), buff, New(), nil)
+	outcome, err := Run(t.Context(), buff, New(), nil)
 
 	assert.Equal(t, OutcomeExit, outcome)
 	assert.ErrorContains(t, err, "cannot update itself")
@@ -51,7 +51,7 @@ func TestRunSelfUpdate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			buff := &bytes.Buffer{}
 
-			outcome, err := Run(context.Background(), buff, tt.updater, tt.args)
+			outcome, err := Run(t.Context(), buff, tt.updater, tt.args)
 
 			assert.Equal(t, tt.want, outcome)
 			if tt.wantErr != "" {

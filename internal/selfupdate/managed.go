@@ -1,6 +1,9 @@
 package selfupdate
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // managedParts are locations owned by package managers. Builds made by package
 // managers cannot update themselves (see build.SelfUpdate), but some of them,
@@ -19,10 +22,7 @@ var managedParts = []string{
 func isManagedPath(path string) bool {
 	p := strings.ToLower(strings.ReplaceAll(path, `\`, "/"))
 
-	for _, part := range managedParts {
-		if strings.Contains(p, part) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(managedParts, func(part string) bool {
+		return strings.Contains(p, part)
+	})
 }

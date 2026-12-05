@@ -2,7 +2,10 @@
 
 package remove
 
-import "os"
+import (
+	"errors"
+	"os"
+)
 
 // renameAfterLstat renames oldpath to newpath unless newpath exists, which
 // it checks first. Something could take newpath in between, but the trash
@@ -10,7 +13,7 @@ import "os"
 func renameAfterLstat(oldpath, newpath string) error {
 	if _, err := os.Lstat(newpath); err == nil {
 		return os.ErrExist
-	} else if !os.IsNotExist(err) {
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return os.Rename(oldpath, newpath)

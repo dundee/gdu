@@ -3,6 +3,7 @@ package analyze
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
@@ -60,12 +61,7 @@ func isPathElement(name string) bool {
 // is left.
 func archiveEntryPath(name string) (path string, ok bool) {
 	parts := strings.FieldsFunc(name, func(r rune) bool { return r == '/' || r == filepath.Separator })
-	kept := parts[:0]
-	for _, part := range parts {
-		if isPathElement(part) {
-			kept = append(kept, part)
-		}
-	}
+	kept := slices.DeleteFunc(parts, func(part string) bool { return !isPathElement(part) })
 	if len(kept) == 0 {
 		return "", false
 	}

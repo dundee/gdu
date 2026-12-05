@@ -203,7 +203,7 @@ func TestSqliteStorageBulkInsert(t *testing.T) {
 	rootID, err := storage.InsertItem(nil, "root", true, 0, 0, time.Now(), 1, 0, ' ')
 	assert.NoError(t, err)
 
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		_, err = storage.InsertItem(&rootID, "file", false, 100, 4096, time.Now(), 1, 0, ' ')
 		assert.NoError(t, err)
 	}
@@ -1158,10 +1158,10 @@ func BenchmarkSqliteAnalyzeDir(b *testing.B) {
 	fin := testdir.CreateTestDir()
 	defer fin()
 
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		dbPath := filepath.Join(b.TempDir(), "test.db")
 		analyzer, _ := createSqliteAnalyzer(dbPath)
-		analyzer.AnalyzeDir(context.Background(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }})
+		analyzer.AnalyzeDir(b.Context(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }})
 		analyzer.storage.Close()
 	}
 }

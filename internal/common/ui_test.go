@@ -273,20 +273,8 @@ func TestSplitCount(t *testing.T) {
 
 func unsetBlockSizeEnvironment(t *testing.T) {
 	t.Helper()
-	blockSize, blockSizeSet := os.LookupEnv("BLOCK_SIZE")
-	legacyBlockSize, legacyBlockSizeSet := os.LookupEnv("BLOCKSIZE")
+	t.Setenv("BLOCK_SIZE", "")
+	t.Setenv("BLOCKSIZE", "")
 	os.Unsetenv("BLOCK_SIZE")
 	os.Unsetenv("BLOCKSIZE")
-	t.Cleanup(func() {
-		if blockSizeSet {
-			os.Setenv("BLOCK_SIZE", blockSize)
-		} else {
-			os.Unsetenv("BLOCK_SIZE")
-		}
-		if legacyBlockSizeSet {
-			os.Setenv("BLOCKSIZE", legacyBlockSize)
-		} else {
-			os.Unsetenv("BLOCKSIZE")
-		}
-	})
 }

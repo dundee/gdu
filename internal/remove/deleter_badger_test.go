@@ -1,7 +1,6 @@
 package remove
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,7 +21,7 @@ func scanBadger(t *testing.T, root string, archives bool) (fs.Item, string) {
 	analyzer := badger.CreateAnalyzer(db)
 	openBadgers[db] = analyzer
 	t.Cleanup(func() { _ = analyzer.Close() })
-	tree := analyzer.AnalyzeDir(context.Background(), root, analyze.Options{ArchiveBrowsing: archives})
+	tree := analyzer.AnalyzeDir(t.Context(), root, analyze.Options{ArchiveBrowsing: archives})
 	tree.UpdateStats(false)
 	return tree, db
 }

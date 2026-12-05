@@ -138,9 +138,7 @@ func (ui *UI) startScan(title string, scan func(context.Context, session.Observe
 			ui.scanning = false
 			ui.scanCancelled = false
 			// remember the longest scan so we can guard against accidental quits
-			if d := time.Since(ui.scanStart); d > ui.scanDuration {
-				ui.scanDuration = d
-			}
+			ui.scanDuration = max(ui.scanDuration, time.Since(ui.scanStart))
 			// the finished scan replaces any mid-scan preview
 			ui.previewing = false
 			ui.previewSavedDir = nil
@@ -392,11 +390,11 @@ func (ui *UI) exportAnalysis() {
 
 		var buff bytes.Buffer
 
-		buff.Write([]byte(`[1,2,{"progname":"gdu","progver":"`))
-		buff.Write([]byte(build.Version))
-		buff.Write([]byte(`","timestamp":`))
-		buff.Write([]byte(strconv.FormatInt(time.Now().Unix(), 10)))
-		buff.Write([]byte("},\n"))
+		buff.WriteString(`[1,2,{"progname":"gdu","progver":"`)
+		buff.WriteString(build.Version)
+		buff.WriteString(`","timestamp":`)
+		buff.WriteString(strconv.FormatInt(time.Now().Unix(), 10))
+		buff.WriteString("},\n")
 
 		if err = ui.exportTree(&buff); err != nil {
 			ui.showErrFromGo("Error encoding JSON", err)

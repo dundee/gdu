@@ -153,7 +153,7 @@ func descendFrom(root fs.Item, cleanRoot, cleanPath string) (fs.Item, error) {
 	}
 
 	current := root
-	for _, segment := range strings.Split(rel, string(os.PathSeparator)) {
+	for segment := range strings.SplitSeq(rel, string(os.PathSeparator)) {
 		if segment == "" || segment == "." {
 			continue
 		}
@@ -299,10 +299,7 @@ func breadcrumbs(it fs.Item) []nodeJSON {
 	for cur := it; cur != nil; cur = cur.GetParent() {
 		chain = append(chain, toNodeJSON(cur, nil))
 	}
-	// reverse so the root comes first
-	for i, j := 0, len(chain)-1; i < j; i, j = i+1, j-1 {
-		chain[i], chain[j] = chain[j], chain[i]
-	}
+	slices.Reverse(chain)
 	return chain
 }
 

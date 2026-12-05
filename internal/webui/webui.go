@@ -4,6 +4,7 @@
 package webui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -86,7 +87,7 @@ func CreateUI(output io.Writer, analyzer analyze.Analyzer, s *config.Settings) (
 	ui := &UI{
 		UI:          common.NewUI(analyzer, s),
 		output:      output,
-		listenAddr:  s.Web.Listen,
+		listenAddr:  cmp.Or(s.Web.Listen, "localhost:0"),
 		openBrowser: s.Web.OpenBrowser,
 		browserCmd:  s.Web.Browser,
 		noDelete:    s.Delete.Disabled,
@@ -100,9 +101,6 @@ func CreateUI(output io.Writer, analyzer analyze.Analyzer, s *config.Settings) (
 		ui.trasher = remove.TrashCommand(s.Delete.TrashCommand)
 	}
 	ui.session = session.New(ui.UI)
-	if ui.listenAddr == "" {
-		ui.listenAddr = "localhost:0"
-	}
 	if !s.Display.SIPrefix {
 		ui.SetBlockSizeFromEnvironment()
 	}

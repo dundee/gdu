@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/dundee/gdu/v6/internal/config"
@@ -36,10 +37,10 @@ func TestFormatSymlinkRow(t *testing.T) {
 
 	symlinkRow := ui.formatFileRow(newSymlinkTestFile(), rowMaxima{usage: 100, size: 100}, false, false)
 
-	if !bytes.Contains([]byte(symlinkRow), []byte("[aqua::b]")) {
+	if !strings.Contains(symlinkRow, "[aqua::b]") {
 		t.Error("symlink row should contain [aqua::b]")
 	}
-	if !bytes.Contains([]byte(symlinkRow), []byte("-> usr/bin")) {
+	if !strings.Contains(symlinkRow, "-> usr/bin") {
 		t.Error("symlink row should contain '-> usr/bin'")
 	}
 }
@@ -53,10 +54,10 @@ func TestFormatSymlinkRowDisabledByDefault(t *testing.T) {
 
 	symlinkRow := ui.formatFileRow(newSymlinkTestFile(), rowMaxima{usage: 100, size: 100}, false, false)
 
-	if bytes.Contains([]byte(symlinkRow), []byte("-> usr/bin")) {
+	if strings.Contains(symlinkRow, "-> usr/bin") {
 		t.Error("symlink target should not be shown when the option is disabled")
 	}
-	if !bytes.Contains([]byte(symlinkRow), []byte("bin")) {
+	if !strings.Contains(symlinkRow, "bin") {
 		t.Error("symlink row should still show the name")
 	}
 }
@@ -70,10 +71,10 @@ func TestSymlinkTargetInfoLine(t *testing.T) {
 	ui.showSymlinkTarget = true
 
 	line := ui.symlinkTargetInfoLine(newSymlinkTestFile())
-	if !bytes.Contains([]byte(line), []byte("Target:")) {
+	if !strings.Contains(line, "Target:") {
 		t.Errorf("info line should contain 'Target:', got %q", line)
 	}
-	if !bytes.Contains([]byte(line), []byte("usr/bin")) {
+	if !strings.Contains(line, "usr/bin") {
 		t.Errorf("info line should contain 'usr/bin', got %q", line)
 	}
 }

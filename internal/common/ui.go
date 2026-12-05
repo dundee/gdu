@@ -152,7 +152,7 @@ func parseBlockSize(value string) (blockSize int64, suffix string, ok bool) {
 
 	unit := value[index:]
 	multiplier, valid := blockSizeMultiplier(unit)
-	if !valid || count > int64(^uint64(0)>>1)/multiplier {
+	if !valid || count > math.MaxInt64/multiplier {
 		return 0, "", false
 	}
 	if plainUnit {

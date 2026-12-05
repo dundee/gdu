@@ -1,7 +1,9 @@
 package cleanup
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -35,9 +37,7 @@ func NewClassifier(cfg Config, home string) (*Classifier, error) {
 	c := &Classifier{}
 	for i := range cfg.Rules {
 		r := cfg.Rules[i]
-		if r.Confidence == "" {
-			r.Confidence = Review
-		}
+		r.Confidence = cmp.Or(r.Confidence, Review)
 		if err := r.validate(); err != nil {
 			return nil, fmt.Errorf("cleanup rule %d: %w", i+1, err)
 		}
@@ -189,9 +189,7 @@ func (r *Result) addToAncestors(from fs.Item, delta Totals, sign int64) {
 	for p := from; p != nil; p = p.GetParent() {
 		// copy, since earlier callers of Totals may still hold the old map
 		next := make(Totals, len(r.totals[p])+len(delta))
-		for c, a := range r.totals[p] {
-			next[c] = a
-		}
+		maps.Copy(next, r.totals[p])
 		for c, d := range delta {
 			a := next[c]
 			a.Usage += sign * d.Usage
@@ -263,11 +261,7 @@ func (r *Result) clear(it fs.Item) {
 func entries(dir fs.Item, lock TreeReadLock) fs.Files {
 	lock.RLock()
 	defer lock.RUnlock()
-	var files fs.Files
-	for child := range dir.GetFiles(fs.SortByName, fs.SortAsc) {
-		files = append(files, child)
-	}
-	return files
+	return slices.Collect(dir.GetFiles(fs.SortByName, fs.SortAsc))
 }
 
 func (r *Result) totalsLocked(it fs.Item) Totals {
@@ -463,22 +457,19 @@ func globMatch(pattern, name string) bool {
 }
 
 func (c *Classifier) excluded(path string) bool {
-	for _, ex := range c.excludes {
-		if path == ex || isBelow(path, ex) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(c.excludes, func(ex string) bool {
+		return path == ex || isBelow(path, ex)
+	})
 }
 
 // pinnedBelow reports whether something strictly below the directory at path
 // is excluded or may be matched by a path rule, so the directory must not be a
 // unit. Path rules are compared segment by segment, so globs pin too.
 func (c *Classifier) pinnedBelow(path string) bool {
-	for _, ex := range c.excludes {
-		if isBelow(ex, path) {
-			return true
-		}
+	if slices.ContainsFunc(c.excludes, func(ex string) bool {
+		return isBelow(ex, path)
+	}) {
+		return true
 	}
 	segments := splitPath(path)
 	for _, pattern := range c.pathRules {

@@ -5,7 +5,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -152,7 +151,7 @@ func TestUpdateReplacesBinary(t *testing.T) {
 	srv := newReleaseServer(t, "v5.40.0", []byte("new binary"), false)
 	u := newTestUpdater(t, srv)
 
-	res, err := u.Update(context.Background())
+	res, err := u.Update(t.Context())
 
 	require.NoError(t, err)
 	assert.True(t, res.Updated)
@@ -171,7 +170,7 @@ func TestUpdateUpToDate(t *testing.T) {
 	srv := newReleaseServer(t, "v5.39.0", []byte("new binary"), false)
 	u := newTestUpdater(t, srv)
 
-	res, err := u.Update(context.Background())
+	res, err := u.Update(t.Context())
 
 	require.NoError(t, err)
 	assert.False(t, res.Updated)
@@ -182,7 +181,7 @@ func TestUpdateChecksumMismatch(t *testing.T) {
 	srv := newReleaseServer(t, "v5.40.0", []byte("new binary"), true)
 	u := newTestUpdater(t, srv)
 
-	_, err := u.Update(context.Background())
+	_, err := u.Update(t.Context())
 
 	assert.ErrorContains(t, err, "checksum")
 	assertBinary(t, u.ExecPath, "old binary")
@@ -193,7 +192,7 @@ func TestUpdateMissingAsset(t *testing.T) {
 	u := newTestUpdater(t, srv)
 	u.Asset = "gdu_plan9_amd64"
 
-	_, err := u.Update(context.Background())
+	_, err := u.Update(t.Context())
 
 	assert.ErrorContains(t, err, "has no asset gdu_plan9_amd64.tgz")
 	assertBinary(t, u.ExecPath, "old binary")
@@ -223,7 +222,7 @@ func TestUpdateRefused(t *testing.T) {
 			}
 			tt.modify(u)
 
-			_, err := u.Update(context.Background())
+			_, err := u.Update(t.Context())
 
 			assert.ErrorContains(t, err, tt.want)
 		})
@@ -240,7 +239,7 @@ func TestUpdateReadOnlyDir(t *testing.T) {
 	require.NoError(t, os.Chmod(dir, 0o500))
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 
-	_, err := u.Update(context.Background())
+	_, err := u.Update(t.Context())
 
 	assert.ErrorContains(t, err, "sufficient permissions")
 	assertBinary(t, u.ExecPath, "old binary")

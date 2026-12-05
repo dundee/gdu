@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -112,12 +113,9 @@ func (r *Rule) validate() error {
 }
 
 func knownCategory(c Category) bool {
-	for _, info := range Categories {
-		if info.ID == c {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(Categories, func(info CategoryInfo) bool {
+		return info.ID == c
+	})
 }
 
 // expandHome replaces a leading "~/" (or a bare "~") with home.
@@ -125,8 +123,8 @@ func expandHome(path, home string) string {
 	if path == "~" {
 		return home
 	}
-	if strings.HasPrefix(path, "~/") {
-		return filepath.Join(home, path[2:])
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		return filepath.Join(home, rest)
 	}
 	return path
 }

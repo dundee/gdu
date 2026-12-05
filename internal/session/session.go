@@ -322,9 +322,8 @@ func (s *Session) watch(observe Observer, roots int) (stop func()) {
 		return func() {}
 	}
 	quit := make(chan struct{})
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		ticker := time.NewTicker(progressInterval)
 		defer ticker.Stop()
 		for {
@@ -335,10 +334,10 @@ func (s *Session) watch(observe Observer, roots int) (stop func()) {
 				observe(s.progress(roots))
 			}
 		}
-	}()
+	})
 	return func() {
 		close(quit)
-		<-stopped
+		wg.Wait()
 	}
 }
 

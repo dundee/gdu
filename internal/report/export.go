@@ -8,6 +8,7 @@ import (
 	"io"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/dundee/gdu/v6/build"
@@ -190,11 +191,11 @@ func (ui *UI) exportDir(dir analyze.Node) error {
 		err  error
 	)
 
-	buff.Write([]byte(`[1,2,{"progname":"gdu","progver":"`))
-	buff.Write([]byte(build.Version))
-	buff.Write([]byte(`","timestamp":`))
-	buff.Write([]byte(strconv.FormatInt(time.Now().Unix(), 10)))
-	buff.Write([]byte("},\n"))
+	buff.WriteString(`[1,2,{"progname":"gdu","progver":"`)
+	buff.WriteString(build.Version)
+	buff.WriteString(`","timestamp":`)
+	buff.WriteString(strconv.FormatInt(time.Now().Unix(), 10))
+	buff.WriteString("},\n")
 
 	switch {
 	case ui.summarize:
@@ -208,9 +209,7 @@ func (ui *UI) exportDir(dir analyze.Node) error {
 	if err := dir.EncodeJSON(&buff, true, ui.outputAttributes); err != nil {
 		return err
 	}
-	if _, err = buff.Write([]byte("]\n")); err != nil {
-		return err
-	}
+	buff.WriteString("]\n")
 	_, err = buff.WriteTo(ui.exportOutput)
 	// closing finishes the export also after a failed write, which it then
 	// discards
@@ -249,9 +248,8 @@ func (ui *UI) showWritingProgress() (stop func()) {
 		return func() {}
 	}
 	quit := make(chan struct{})
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		ticker := time.NewTicker(100 * time.Millisecond)
 		defer ticker.Stop()
 		for i := 0; ; i = (i + 1) % len(ui.progressRunes) {
@@ -264,10 +262,10 @@ func (ui *UI) showWritingProgress() (stop func()) {
 			case <-ticker.C:
 			}
 		}
-	}()
+	})
 	return func() {
 		close(quit)
-		<-stopped
+		wg.Wait()
 	}
 }
 

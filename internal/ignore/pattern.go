@@ -4,6 +4,7 @@ package ignore
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -38,17 +39,20 @@ func New(tails [][]string, regex *regexp.Regexp) *Pattern {
 	}
 	p := &Pattern{regex: regex}
 	for _, tail := range tails {
-		switch {
-		case len(tail) == 1 && !strings.ContainsAny(tail[0], metaChars):
-			if p.names == nil {
-				p.names = make(map[string]struct{})
+		if len(tail) == 1 {
+			if !strings.ContainsAny(tail[0], metaChars) {
+				if p.names == nil {
+					p.names = make(map[string]struct{})
+				}
+				p.names[tail[0]] = struct{}{}
+				continue
 			}
-			p.names[tail[0]] = struct{}{}
-		case len(tail) == 1 && strings.HasPrefix(tail[0], "*") && !strings.ContainsAny(tail[0][1:], metaChars):
-			p.suffixes = append(p.suffixes, tail[0][1:])
-		default:
-			p.tails = append(p.tails, tail)
+			if suffix, ok := strings.CutPrefix(tail[0], "*"); ok && !strings.ContainsAny(suffix, metaChars) {
+				p.suffixes = append(p.suffixes, suffix)
+				continue
+			}
 		}
+		p.tails = append(p.tails, tail)
 	}
 	return p
 }
@@ -85,10 +89,10 @@ func (p *Pattern) MatchString(dirPath string) bool {
 // matchTail reports whether the last elements of dirPath match tail.
 func matchTail(dirPath string, tail []string) bool {
 	rest := dirPath
-	for i := len(tail) - 1; i >= 0; i-- {
+	for i, elem := range slices.Backward(tail) {
 		sep := lastSeparator(rest)
 		// New's patterns are valid, so Match fails on none
-		if matched, err := path.Match(tail[i], rest[sep+1:]); err != nil || !matched {
+		if matched, err := path.Match(elem, rest[sep+1:]); err != nil || !matched {
 			return false
 		}
 		if sep < 0 {

@@ -6,6 +6,7 @@ import (
 	"iter"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
@@ -151,14 +152,9 @@ func (s *storedSink) discardDir(parent, child *StoredDir) {
 		s.a.storage.failed.Store(true)
 		return
 	}
-	entries := record.Entries[:0]
-	for _, entry := range record.Entries {
-		if entry.Dir && entry.Name == child.GetName() {
-			continue
-		}
-		entries = append(entries, entry)
-	}
-	record.Entries = entries
+	record.Entries = slices.DeleteFunc(record.Entries, func(entry storedEntry) bool {
+		return entry.Dir && entry.Name == child.GetName()
+	})
 	if err := s.a.storage.storeRecord(parent.GetPath(), record); err != nil {
 		slog.Warn("storing directory without filtered child", "path", parent.GetPath(), "err", err)
 	}

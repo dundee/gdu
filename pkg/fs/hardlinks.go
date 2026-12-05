@@ -1,6 +1,7 @@
 package fs
 
 import (
+	"slices"
 	"strings"
 	"sync"
 )
@@ -42,7 +43,7 @@ func (h *HardLinks) Links(key InodeKey) Files {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return append(Files(nil), h.groups[key]...)
+	return slices.Clone(h.groups[key])
 }
 
 // Remove drops the links lying at path or below it, which have been removed

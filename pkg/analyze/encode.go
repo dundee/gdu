@@ -13,7 +13,7 @@ import (
 func (f *Dir) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttributes) error {
 	buff := make([]byte, 0, 20)
 
-	buff = append(buff, []byte(`[{"name":`)...)
+	buff = append(buff, `[{"name":`...)
 
 	if topLevel {
 		if err := addString(&buff, f.GetPath()); err != nil {
@@ -27,21 +27,21 @@ func (f *Dir) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttr
 
 	buff = appendDirSizes(buff, attributes, f.OwnUsage, f.GetSize(), f.GetUsage(), f.GetItemCount())
 	if attributes.Includes("mtime") && !f.GetMtime().IsZero() {
-		buff = append(buff, []byte(`,"mtime":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(f.GetMtime().Unix(), 10))...)
+		buff = append(buff, `,"mtime":`...)
+		buff = strconv.AppendInt(buff, f.GetMtime().Unix(), 10)
 	}
 	// The device is written where it changes, and inherited from the parent
 	// elsewhere, as ncdu reads it. The top directory is left out, so an
 	// export of one filesystem is the same whether it was scanned to memory
 	// or to a database, which does not know devices; it is imported as 0.
 	if dev := f.device(); attributes.Includes("dev") && !topLevel && f.Parent != nil && dev != Device(f.Parent) {
-		buff = append(buff, []byte(`,"dev":`)...)
-		buff = append(buff, []byte(strconv.FormatUint(dev, 10))...)
+		buff = append(buff, `,"dev":`...)
+		buff = strconv.AppendUint(buff, dev, 10)
 	}
 	// ncdu's name for a directory that could not be read in full; without
 	// it an export cannot be told apart from a complete scan.
 	if f.Flag == '!' {
-		buff = append(buff, []byte(`,"read_error":true`)...)
+		buff = append(buff, `,"read_error":true`...)
 	}
 
 	buff = append(buff, '}')
@@ -79,32 +79,34 @@ func (f *Dir) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttr
 func (f *File) EncodeJSON(writer io.Writer, _ bool, attributes fs.JSONAttributes) error {
 	buff := make([]byte, 0, 20)
 
-	buff = append(buff, []byte(`{"name":`)...)
+	buff = append(buff, `{"name":`...)
 	if err := addString(&buff, f.GetName()); err != nil {
 		return err
 	}
 	if attributes.Includes("asize") && f.GetSize() > 0 {
-		buff = append(buff, []byte(`,"asize":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(f.GetSize(), 10))...)
+		buff = append(buff, `,"asize":`...)
+		buff = strconv.AppendInt(buff, f.GetSize(), 10)
 	}
 	if attributes.Includes("dsize") && f.GetUsage() > 0 {
-		buff = append(buff, []byte(`,"dsize":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(f.GetUsage(), 10))...)
+		buff = append(buff, `,"dsize":`...)
+		buff = strconv.AppendInt(buff, f.GetUsage(), 10)
 	}
 	if attributes.Includes("shsize") && f.SharedUsage > 0 {
-		buff = append(buff, []byte(`,"shsize":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(f.SharedUsage, 10))...)
+		buff = append(buff, `,"shsize":`...)
+		buff = strconv.AppendInt(buff, f.SharedUsage, 10)
 	}
 	if attributes.Includes("mtime") && !f.GetMtime().IsZero() {
-		buff = append(buff, []byte(`,"mtime":`)...)
-		buff = append(buff, []byte(strconv.FormatInt(f.GetMtime().Unix(), 10))...)
+		buff = append(buff, `,"mtime":`...)
+		buff = strconv.AppendInt(buff, f.GetMtime().Unix(), 10)
 	}
 
 	if attributes.Includes("notreg") && f.Flag == '@' {
-		buff = append(buff, []byte(`,"notreg":true`)...)
+		buff = append(buff, `,"notreg":true`...)
 	}
 	if attributes.Includes("ino") && f.Flag == 'H' {
-		buff = append(buff, []byte(`,"ino":`+strconv.FormatUint(f.Mli, 10)+`,"hlnkc":true`)...)
+		buff = append(buff, `,"ino":`...)
+		buff = strconv.AppendUint(buff, f.Mli, 10)
+		buff = append(buff, `,"hlnkc":true`...)
 	}
 
 	buff = append(buff, '}')

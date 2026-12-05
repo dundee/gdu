@@ -51,7 +51,7 @@ func TestNonInteractiveConfiguredSorting(t *testing.T) {
 			output, err := runApp(flags, []string{dir}, false, testdev.DevicesInfoGetterMock{})
 			require.NoError(t, err)
 			var names []string
-			for _, line := range strings.Split(output, "\n") {
+			for line := range strings.Lines(output) {
 				fields := strings.Fields(line)
 				if len(fields) == 0 {
 					continue
@@ -110,7 +110,7 @@ func TestNonInteractiveConfiguredDirectorySorting(t *testing.T) {
 				}, []string{dir}, false, testdev.DevicesInfoGetterMock{})
 				require.NoError(t, err)
 				var names []string
-				for _, line := range strings.Split(output, "\n") {
+				for line := range strings.Lines(output) {
 					fields := strings.Fields(line)
 					if len(fields) == 0 {
 						continue
