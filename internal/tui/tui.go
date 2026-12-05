@@ -49,6 +49,7 @@ type UI struct {
 	filteringInput          *tview.InputField
 	typeFilteringInput      *tview.InputField
 	done                    chan struct{}
+	stopAnalysisInput       func()
 	trasher                 remove.Trash
 	newDeleter              func(roots []string) itemDeleter
 	exec                    func(argv0 string, argv []string, envv []string) error
@@ -346,6 +347,7 @@ func (ui *UI) runUILoop(signals <-chan os.Signal) error {
 
 	err := ui.app.Run()
 	close(stopSignals)
+	ui.cancelAnalysisImport()
 	<-signalsDone
 	return err
 }
@@ -360,12 +362,12 @@ func (ui *UI) handleSignals(signals <-chan os.Signal, stop <-chan struct{}) {
 				return
 			}
 			slog.Info("got signal", "signal", current)
-			ui.postSignalEvent(signalEvent(current), stop)
+			ui.postKeyEvent(signalEvent(current), stop)
 		}
 	}
 }
 
-func (ui *UI) postSignalEvent(event *tcell.EventKey, stop <-chan struct{}) {
+func (ui *UI) postKeyEvent(event *tcell.EventKey, stop <-chan struct{}) {
 	if err := ui.screen.PostEvent(event); err == nil {
 		return
 	}
@@ -400,8 +402,15 @@ func (ui *UI) handleSignalEvent(event *tcell.EventKey) {
 	ui.quitNow()
 }
 
+func (ui *UI) cancelAnalysisImport() {
+	if ui.stopAnalysisInput != nil {
+		ui.stopAnalysisInput()
+	}
+}
+
 // quitNow shuts the app down straight away, without asking for confirmation.
 func (ui *UI) quitNow() {
+	ui.cancelAnalysisImport()
 	clearTerminalProgress()
 	ui.printMarkedPaths()
 	ui.app.Stop()
