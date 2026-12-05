@@ -8,7 +8,7 @@ To save the options of the current command line to the config file, run:
 gdu --write-config ...
 ```
 
-This writes `$HOME/.gdu.yaml` (or the file given with `--config-file`) with what you configured: the settings already in that file, and those the command line changes. Defaults, the system config `/etc/gdu.yaml` and options that only make sense for one run (`input-file`, `output-file`, `output-attrs`, `read-from-storage`, `db`, `since`, `until`, `max-age`, `min-age`) given on the command line are left out.
+This writes `$HOME/.gdu.yaml` (or the file given with `--config-file`) with what you configured: the settings already in that file, and those the command line changes. Defaults, the system config `/etc/gdu.yaml` and options that only make sense for one run (`input-file`, `output-file`, `output-attrs`, `read-from-storage`, `db`, `since`, `until`, `max-age`, `min-age`, `min-size`) given on the command line are left out.
 
 gdu tells on stderr about a config file it cannot read, about a `--config-file` that does not exist, and about keys it does not know, such as a misspelt option.
 
@@ -112,6 +112,10 @@ still apply.
 #### `no-hidden`
 
 Ignore hidden directories (beginning with dot)
+
+#### `min-size`
+
+Ignore files whose apparent size is smaller than this number of bytes, and the directories left without any file. A directory that could not be read in full is kept, as what it holds is not known. 0, the default, ignores no file.
 
 #### `no-delete`
 

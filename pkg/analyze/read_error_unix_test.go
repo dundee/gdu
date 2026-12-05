@@ -84,3 +84,16 @@ func TestExportMarksWhatItCouldNotRead(t *testing.T) {
 		})
 	}
 }
+
+// --min-size keeps a directory that cannot be listed, as what it holds is not
+// known.
+func TestMinSizeKeepsUnreadableDirectoryParity(t *testing.T) {
+	root, _ := makeLockedTree(t)
+
+	want := assertEntryParity(t, root, func(o *Options) { o.MinSize = 10 })
+
+	assert.Contains(t, want, "locked")
+	assert.Equal(t, '!', want["locked"].flag)
+	assert.Equal(t, '.', want["."].flag)
+	assert.NotContains(t, want, "f")
+}

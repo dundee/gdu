@@ -281,6 +281,20 @@ func (s *SqliteStorage) withTx(fn func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
+// discardItemTree removes an item and its descendants without updating the
+// totals of its ancestors. A scan uses it for a directory left out after it
+// was inserted, which its parent has not counted yet. It runs in the bulk
+// insert transaction when one is open, as the rows were inserted there.
+func (s *SqliteStorage) discardItemTree(id int64) error {
+	s.m.Lock()
+	if tx := s.tx; tx != nil {
+		defer s.m.Unlock()
+		return s.deleteItemTree(tx, id)
+	}
+	s.m.Unlock()
+	return s.withTx(func(tx *sql.Tx) error { return s.deleteItemTree(tx, id) })
+}
+
 func updateAncestors(tx *sql.Tx, id, sizeDelta, usageDelta, itemCountDelta int64) error {
 	const query = `
 	WITH RECURSIVE ancestors(id, parent_id) AS (
@@ -1079,6 +1093,15 @@ func (s sqliteSink) closeDir(dir *sqliteDir) {
 func (sqliteSink) addDir(parent, child *sqliteDir) {
 	item := child.item
 	parent.totals.addEntry(item.itemCount, item.size, item.usage, item.mtime, item.flag, true)
+}
+
+func (s sqliteSink) discardDir(_, child *sqliteDir) {
+	s.a.dbWriteMu.Lock()
+	defer s.a.dbWriteMu.Unlock()
+	if err := s.a.storage.discardItemTree(child.id); err != nil {
+		s.a.failed.Store(true)
+		slog.Warn("removing filtered directory", "name", child.name, "err", err)
+	}
 }
 
 // persistArchive stores the entries of a browsed archive, or of a directory
