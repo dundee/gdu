@@ -55,6 +55,14 @@ Two kinds of pattern are rejected with an error rather than skipped, because bot
 
 All pattern sources combine. When `ignore-dir-patterns`, `ignore-from-file` and `ignore-from-gitignore` are given together, a directory is ignored if it matches any of them — nothing is silently dropped because another flag was also set. Paths from `ignore-dirs` apply in addition.
 
+#### `type`
+
+File types to include (e.g. `[yaml, json]`)
+
+#### `exclude-type`
+
+File types to exclude (e.g. `[yaml, json]`)
+
 #### `max-cores`
 
 Set max cores that Gdu will use, at most the number of processors of the machine. 0, the default, leaves it to Go, which follows the CPU limit of a container.
@@ -71,11 +79,19 @@ Show apparent size
 
 Show relative size
 
+#### `show-annexed-size`
+
+Use apparent size of git-annex'ed files in case files are not present locally (real usage is zero)
+
 #### `show-item-count`
 
 Show the item count column. For a directory this is the number of items
 (files and subdirectories, recursively) it contains, not counting the
 directory itself; for a file it is 1.
+
+#### `show-mtime`
+
+Show latest mtime of items in directory
 
 #### `show-symlink-target`
 
@@ -100,6 +116,10 @@ Force interactive mode even when output is not a TTY
 #### `no-progress`
 
 Do not show progress in non-interactive mode
+
+#### `no-unicode`
+
+Do not use Unicode symbols (for size bar)
 
 #### `no-cross`
 
@@ -138,6 +158,10 @@ The displayed tree may then omit files that are still present on disk.
 
 Do not allow viewing file contents
 
+#### `no-spawn-shell`
+
+Do not allow spawning shell
+
 #### `no-confirm-quit`
 
 Do not ask for confirmation before quitting after a long scan. By default, pressing `q`/`Q` after a scan that took more than a few seconds shows a confirmation dialog so that results are not lost by an accidental key press. With a database (`db`), a scan that has ended is saved, so quitting after it does not ask; quitting while a scan is still running does.
@@ -170,6 +194,14 @@ Show the analysis stored by an earlier scan in the database set by `db`, instead
 
 Show only a total in non-interactive mode
 
+#### `top`
+
+Show only top X largest files in non-interactive mode
+
+#### `depth`
+
+Show directory structure up to specified depth in non-interactive mode (0 means the option is ignored); also limits entries inside browsed archives
+
 #### `use-si-prefix`
 
 Show sizes with decimal SI prefixes (kB, MB, GB) instead of binary prefixes (KiB, MiB, GiB)
@@ -177,6 +209,10 @@ Show sizes with decimal SI prefixes (kB, MB, GB) instead of binary prefixes (KiB
 #### `no-prefix`
 
 Show sizes as raw numbers without any prefixes (SI or binary) in non-interactive mode
+
+#### `show-in-kib`
+
+Show sizes in KiB (or kB with `use-si-prefix`) in non-interactive mode
 
 #### `reverse-sort`
 
@@ -242,6 +278,14 @@ shell: /usr/bin/fish
 
 Allow navigating above the launch directory by pressing the left arrow key. When enabled, pressing left at the top-level directory will rescan and open its parent directory. Disabled by default.
 
+
+#### `archive-browsing`
+
+Enable browsing of zip/jar/tar archives (tar, tar.gz, tar.bz2, tar.xz)
+
+#### `collapse-path`
+
+Collapse single-child directory chains
 
 #### `web.listen`
 
@@ -318,6 +362,10 @@ Background color for marked items
 
 Maximum length of file path for the current item in progress bar.
 When the length is reached, the path is shortened with "/.../".
+
+#### `style.progress-modal.show-disk-progress-bar`
+
+Show a progress bar based on the used space of the disk while scanning a whole disk (default true).
 
 #### `style.use-old-size-bar`
 
