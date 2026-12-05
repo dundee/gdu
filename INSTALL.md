@@ -22,6 +22,10 @@ can update themselves with `gdu --self-update`.
     apt-get update
     apt-get install gdu
 
+[openSUSE](https://software.opensuse.org/package/gdu):
+
+    zypper install gdu
+
 [NixOS](https://search.nixos.org/packages?channel=unstable&show=gdu&query=gdu):
 
     nix-env -iA nixos.gdu
