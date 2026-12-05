@@ -18,6 +18,7 @@ import (
 	"github.com/dundee/gdu/v6/pkg/device"
 	"github.com/dundee/gdu/v6/pkg/fs"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func init() {
@@ -79,8 +80,8 @@ func TestAnalyzePathWithTop(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Contains(t, reportOutput.String(), `"name":"file"`)
 	assert.Contains(t, reportOutput.String(), `"name":"file2"`)
-	assert.NotContains(t, reportOutput.String(), `"name":"nested"`)
-	assert.NotContains(t, reportOutput.String(), `"name":"subnested"`)
+	assert.Contains(t, reportOutput.String(), `"name":"nested"`)
+	assert.Contains(t, reportOutput.String(), `"name":"subnested"`)
 }
 
 func TestExportSharedUsage(t *testing.T) {
@@ -262,31 +263,33 @@ func TestAnalyzePathWithSummarize(t *testing.T) {
 }
 
 func TestAnalyzePathWithTopRoundTrip(t *testing.T) {
-	fin := testdir.CreateTestDir()
-	defer fin()
-
-	var output bytes.Buffer
-	var reportOutput bytes.Buffer
-
-	ui := CreateExportUI(&output, &reportOutput, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{Top: 2}})
-	err := ui.AnalyzePath("test_dir", nil)
-	assert.Nil(t, err)
-	err = ui.StartUILoop()
-	assert.Nil(t, err)
-
-	result := reportOutput.Bytes()
-	assert.Contains(t, string(result), `"name":"file"`)
-	assert.Contains(t, string(result), `"name":"file2"`)
-
-	readDir, err := analyze.ReadAnalysis(bytes.NewReader(result))
-	assert.Nil(t, err)
-	assert.Equal(t, "test_dir", readDir.GetName())
-
-	var names []string
-	for f := range readDir.GetFiles(fs.SortByName, fs.SortAsc) {
-		names = append(names, f.GetName())
+	root := t.TempDir()
+	for path, size := range map[string]int{
+		filepath.Join("nested", "a", "same"):  8 * 1024,
+		filepath.Join("nested", "b", "same"):  9 * 1024,
+		filepath.Join("nested", "b", "small"): 1,
+		filepath.Join("omitted", "small"):     2,
+	} {
+		path = filepath.Join(root, path)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, make([]byte, size), 0o600))
 	}
-	assert.Equal(t, []string{"file", "file2"}, names)
+
+	var output, reportOutput bytes.Buffer
+	ui := CreateExportUI(&output, &reportOutput, analyze.CreateAnalyzer(),
+		&config.Settings{Display: config.Display{Top: 2}})
+	require.NoError(t, ui.AnalyzePath(root, nil))
+	assert.NotContains(t, reportOutput.String(), `"name":"omitted"`)
+
+	readDir, err := analyze.ReadAnalysis(&reportOutput)
+	require.NoError(t, err)
+	assert.Equal(t, root, readDir.GetPath())
+	assert.EqualValues(t, 17*1024, readDir.GetSize())
+
+	files := analyze.CollectTopFiles(readDir, 10, fs.SortByApparentSize)
+	require.Len(t, files, 2)
+	assert.Equal(t, filepath.Join(root, "nested", "b", "same"), files[0].GetPath())
+	assert.Equal(t, filepath.Join(root, "nested", "a", "same"), files[1].GetPath())
 }
 
 func TestAnalyzePathWithTopLargerThanFileCount(t *testing.T) {
@@ -506,7 +509,7 @@ func TestExportToFileWithTop(t *testing.T) {
 
 	assert.Contains(t, string(buff), `"name":"file"`)
 	assert.Contains(t, string(buff), `"name":"file2"`)
-	assert.NotContains(t, string(buff), `"name":"nested"`)
+	assert.Contains(t, string(buff), `"name":"nested"`)
 }
 
 func TestExportToFileWithDepth(t *testing.T) {
