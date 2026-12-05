@@ -22,6 +22,8 @@ type BSDDevicesInfoGetter struct {
 // Getter is current instance of DevicesInfoGetter
 var Getter DevicesInfoGetter = BSDDevicesInfoGetter{MountCmd: "/sbin/mount"}
 
+var mountLineRe = regexp.MustCompile(`^(.*) on (/.*) \(([^)]+)\)$`)
+
 // GetMounts returns all mounted filesystems from output of /sbin/mount
 func (t BSDDevicesInfoGetter) GetMounts() (devices Devices, err error) {
 	var out []byte
@@ -51,8 +53,7 @@ func readMountOutput(rdr io.Reader) (mounts Devices, err error) {
 	for scanner.Scan() {
 		line := scanner.Text()
 
-		re := regexp.MustCompile(`^(.*) on (/.*) \(([^)]+)\)$`)
-		parts := re.FindAllStringSubmatch(line, -1)
+		parts := mountLineRe.FindAllStringSubmatch(line, -1)
 
 		if len(parts) < 1 {
 			return nil, errors.New("cannot parse mount output")

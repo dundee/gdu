@@ -1,9 +1,11 @@
 package analyze
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
@@ -102,15 +104,41 @@ func (s *treeSink) fileError(dir *Dir) {
 
 func (*treeSink) entriesDone(*Dir) {}
 
-func (*treeSink) closeDir(*Dir) {}
+// closeDir sorts dir's subdirectories by name. addDir appends each one as its
+// walk finishes, and the totals charge a hard-linked file to the first of its
+// links in that list. os.ReadDir already returns entries in name order, so
+// this is the order a sequential walk would have attached them.
+func (s *treeSink) closeDir(dir *Dir) {
+	// The root is already visible to a preview, which reads its entries.
+	// A directory below it is not attached yet, so only its own walk touches it.
+	if dir == s.preview.root {
+		s.preview.mu.Lock()
+		defer s.preview.mu.Unlock()
+	}
+
+	start := len(dir.Files)
+	for start > 0 {
+		if _, ok := dir.Files[start-1].(*Dir); !ok {
+			break
+		}
+		start--
+	}
+	subs := dir.Files[start:]
+	slices.SortFunc(subs, func(a, b fs.Item) int {
+		return cmp.Compare(a.GetName(), b.GetName())
+	})
+}
 
 // addDir attaches child to its parent, which the goroutines closing its
-// subdirectories may do at once.
+// subdirectories may do at once. closeDir sorts them by name once they all
+// have been attached.
 func (s *treeSink) addDir(parent, child *Dir) {
 	s.preview.mu.Lock()
 	defer s.preview.mu.Unlock()
 	parent.AddFile(child)
 }
+
+func (*treeSink) discardDir(*Dir, *Dir) {}
 
 // noLock is the lock of what no one shares.
 type noLock struct{}

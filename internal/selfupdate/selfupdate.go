@@ -281,8 +281,10 @@ func checkWritable(dir string) error {
 		return err
 	}
 	name := f.Name()
-	if err := f.Close(); err != nil {
-		return err
+	closeErr := f.Close()
+	rmErr := os.Remove(name)
+	if closeErr != nil {
+		return closeErr
 	}
-	return os.Remove(name)
+	return rmErr
 }

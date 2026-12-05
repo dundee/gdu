@@ -288,7 +288,7 @@ func TestCollapsedPathIntegration(t *testing.T) {
 	ui.session.SetRoot(topDir)
 	ui.topDirPath = "/test"
 	ui.currentDirPath = "/test"
-	ui.setCollapsePath(true)
+	ui.collapsePath = true
 
 	// Test that showDir properly handles collapsed paths
 	ui.showDir()
@@ -301,4 +301,49 @@ func TestCollapsedPathIntegration(t *testing.T) {
 	ref := cell.GetReference()
 	assert.NotNil(t, ref)
 	assert.Equal(t, deepestDir, ref) // Should reference the deepest directory
+}
+
+func TestBackgroundDeletionRefreshesCollapsedAncestor(t *testing.T) {
+	simScreen := testapp.CreateSimScreen()
+	defer simScreen.Fini()
+
+	app := testapp.CreateMockedApp(true)
+	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
+	assert.False(t, ui.dirVisible("/test"))
+
+	leafFile := &analyze.File{Name: "file.txt", Size: 50, Usage: 40}
+	deepestDir := &analyze.Dir{
+		File:  &analyze.File{Name: "deepest", Size: 100, Usage: 80},
+		Files: []fs.Item{leafFile},
+	}
+	middleDir := &analyze.Dir{
+		File:  &analyze.File{Name: "middle", Size: 100, Usage: 80},
+		Files: []fs.Item{deepestDir},
+	}
+	topDir := &analyze.Dir{
+		File:     &analyze.File{Name: "top", Size: 100, Usage: 80},
+		BasePath: "/test",
+		Files:    []fs.Item{middleDir},
+	}
+	leafFile.SetParent(deepestDir)
+	deepestDir.SetParent(middleDir)
+	middleDir.SetParent(topDir)
+
+	ui.currentDir = topDir
+	ui.session.SetRoot(topDir)
+	ui.topDirPath = "/test/top"
+	ui.currentDirPath = "/test/top"
+	ui.collapsePath = true
+	ui.showDir()
+
+	n := drawsQueued(ui)
+	ui.deleteItem(deleteQueueItem{
+		target:  deleteTarget{dir: deepestDir, item: leafFile},
+		action:  ActionDelete,
+		deleter: deleterFunc(func(dir, item fs.Item) error { return analyze.RemoveEntry(dir, item) }),
+	})
+	runDrawsSince(ui, n)
+
+	assert.Empty(t, deepestDir.Files)
+	assert.True(t, ui.dirVisible(deepestDir.GetPath()))
 }

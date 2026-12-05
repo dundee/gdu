@@ -160,6 +160,50 @@ func TestFollowedSymlinkTimeFilterParity(t *testing.T) {
 	assert.NotContains(t, want, "sub/new")
 }
 
+func TestMinSizeFilterParity(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "root")
+	writeSized(t, filepath.Join(root, "small"), 2, time.Time{})
+	writeSized(t, filepath.Join(root, "boundary"), 3, time.Time{})
+	writeSized(t, filepath.Join(root, "large"), 4, time.Time{})
+	writeSized(t, filepath.Join(root, "empty", "nested", "small"), 1, time.Time{})
+	writeSized(t, filepath.Join(root, "mixed", "nested", "small"), 1, time.Time{})
+	writeSized(t, filepath.Join(root, "mixed", "nested", "qualifying"), 5, time.Time{})
+
+	want := assertEntryParity(t, root, func(o *Options) { o.MinSize = 3 })
+
+	assert.NotContains(t, want, "small")
+	assert.NotContains(t, want, "empty")
+	assert.NotContains(t, want, "empty/nested")
+	assert.Contains(t, want, "mixed")
+	assert.Contains(t, want, "mixed/nested")
+	assert.Contains(t, want, "mixed/nested/qualifying")
+	assert.Contains(t, want, "boundary", "files equal to the threshold are included")
+	assert.Contains(t, want, "large")
+	assert.Equal(t, int64(5), want["mixed"].size, "directory totals include qualifying nested files only")
+	assert.Equal(t, int64(5), want["mixed/nested"].size)
+	assert.Equal(t, int64(12), want["."].size, "root totals exclude filtered files and empty directories")
+}
+
+// A directory with an entry that cannot be read is kept by --min-size, as
+// what the entry holds is not known, and its flag reaches its parents.
+func TestMinSizeKeepsDirectoriesWithUnreadableEntriesParity(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "root")
+	writeSized(t, filepath.Join(root, "outer", "sub", "small"), 1, time.Time{})
+	require.NoError(t, os.Symlink(filepath.Join(root, "missing"), filepath.Join(root, "outer", "sub", "dangling")))
+	writeSized(t, filepath.Join(root, "empty", "small"), 1, time.Time{})
+
+	want := assertEntryParity(t, root, func(o *Options) {
+		o.FollowSymlinks = true
+		o.MinSize = 3
+	})
+
+	assert.Contains(t, want, "outer/sub")
+	assert.Equal(t, '!', want["outer/sub"].flag)
+	assert.Equal(t, '.', want["outer"].flag)
+	assert.NotContains(t, want, "outer/sub/small")
+	assert.NotContains(t, want, "empty")
+}
+
 // An entry that cannot be read marks its directory as read with errors.
 func TestUnreadableEntryFlagParity(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "root")

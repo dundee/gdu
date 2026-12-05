@@ -30,6 +30,7 @@ func TestScanSettingsAreScanOptions(t *testing.T) {
 		AnnexedSize:     true,
 		ExclusiveSize:   true,
 		ArchiveBrowsing: true,
+		MinSize:         1024,
 		TimeFilter:      filter,
 		TimeLocation:    time.UTC,
 	}})
@@ -42,6 +43,7 @@ func TestScanSettingsAreScanOptions(t *testing.T) {
 	assert.True(t, opts.ExclusiveSize)
 	assert.True(t, opts.ArchiveBrowsing)
 	assert.NotNil(t, opts.TimeFilter)
+	assert.Equal(t, int64(1024), opts.MinSize)
 	assert.NotNil(t, opts.IgnoreDir)
 	assert.Nil(t, opts.IgnoreFile, "no file is filtered by its name")
 	assert.True(t, opts.FilteringFiles())
@@ -53,6 +55,13 @@ func TestScanOptionsByDefault(t *testing.T) {
 
 	assert.False(t, opts.FollowSymlinks || opts.AnnexedSize || opts.ExclusiveSize || opts.ArchiveBrowsing)
 	assert.False(t, opts.FilteringFiles())
+}
+
+func TestMinSizeMarksScanAsFilteringFiles(t *testing.T) {
+	ui := NewUI(nil, &config.Settings{Scan: config.Scan{MinSize: 1}})
+
+	assert.True(t, ui.ScanOptions().FilteringFiles())
+	assert.True(t, ui.IsFilteringFiles())
 }
 
 func TestNewUI(t *testing.T) {
@@ -202,6 +211,62 @@ func TestParseBlockSize(t *testing.T) {
 				assert.Equal(t, test.size, size)
 				assert.Equal(t, test.suffix, suffix)
 			}
+		})
+	}
+}
+
+func TestSplitSize(t *testing.T) {
+	tests := []struct {
+		name      string
+		size      int64
+		useSI     bool
+		wantValue string
+		wantUnit  string
+	}{
+		{name: "si_bytes", size: 512, useSI: true, wantValue: "512", wantUnit: " B"},
+		{name: "si_kb", size: 1500, useSI: true, wantValue: "1.5", wantUnit: " kB"},
+		{name: "si_mb", size: 2_500_000, useSI: true, wantValue: "2.5", wantUnit: " MB"},
+		{name: "si_gb", size: 3_000_000_000, useSI: true, wantValue: "3.0", wantUnit: " GB"},
+		{name: "si_tb", size: 4_000_000_000_000, useSI: true, wantValue: "4.0", wantUnit: " TB"},
+		{name: "si_pb", size: 5_000_000_000_000_000, useSI: true, wantValue: "5.0", wantUnit: " PB"},
+		{name: "si_eb", size: 6_000_000_000_000_000_000, useSI: true, wantValue: "6.0", wantUnit: " EB"},
+		{name: "bin_bytes", size: 512, useSI: false, wantValue: "512", wantUnit: " B"},
+		{name: "bin_kib", size: 1536, useSI: false, wantValue: "1.5", wantUnit: " KiB"},
+		{name: "bin_mib", size: 2 * 1024 * 1024, useSI: false, wantValue: "2.0", wantUnit: " MiB"},
+		{name: "bin_gib", size: 3 * 1024 * 1024 * 1024, useSI: false, wantValue: "3.0", wantUnit: " GiB"},
+		{name: "bin_tib", size: 4 << 40, useSI: false, wantValue: "4.0", wantUnit: " TiB"},
+		{name: "bin_pib", size: 5 << 50, useSI: false, wantValue: "5.0", wantUnit: " PiB"},
+		{name: "bin_eib", size: 6 << 60, useSI: false, wantValue: "6.0", wantUnit: " EiB"},
+		{name: "negative_bin", size: -2048, useSI: false, wantValue: "-2.0", wantUnit: " KiB"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotValue, gotUnit := SplitSize(tt.size, tt.useSI)
+			assert.Equal(t, tt.wantValue, gotValue)
+			assert.Equal(t, tt.wantUnit, gotUnit)
+		})
+	}
+}
+
+func TestSplitCount(t *testing.T) {
+	tests := []struct {
+		name      string
+		count     int64
+		wantValue string
+		wantUnit  string
+	}{
+		{name: "plain", count: 42, wantValue: "42", wantUnit: ""},
+		{name: "thousands", count: 1500, wantValue: "1.5", wantUnit: "k"},
+		{name: "millions", count: 2_500_000, wantValue: "2.5", wantUnit: "M"},
+		{name: "billions", count: 3_000_000_000, wantValue: "3.0", wantUnit: "G"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotValue, gotUnit := SplitCount(tt.count)
+			assert.Equal(t, tt.wantValue, gotValue)
+			assert.Equal(t, tt.wantUnit, gotUnit)
 		})
 	}
 }

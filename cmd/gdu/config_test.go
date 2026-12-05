@@ -93,6 +93,7 @@ func TestWriteConfigSavesWhatTheUserConfigured(t *testing.T) {
 	af.InputFile = "in.json"
 	af.DbPath = "x.badger"
 	af.MaxAge = "7d"
+	af.MinSize = 1024
 
 	var saved map[string]any
 	data, err := yaml.Marshal(configToSave(configNode(af), baseline, userConfig))

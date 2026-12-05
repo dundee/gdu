@@ -1745,3 +1745,189 @@ func TestScanProgressIsReportedInStatus(t *testing.T) {
 	assert.EqualValues(t, 42, progress.ItemCount)
 	assert.EqualValues(t, 4096, progress.TotalUsage)
 }
+
+func TestCategoryTreeIgnoresZeroByteOrphanAfterDeletion(t *testing.T) {
+	ui := newTestUI()
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "zero.gguf"), nil, 0o600))
+	nonZero := filepath.Join(root, "big.gguf")
+	require.NoError(t, os.WriteFile(nonZero, bytes.Repeat([]byte("a"), 8192), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "app.dmg"), bytes.Repeat([]byte("b"), 8192), 0o600))
+
+	scan(t, ui, root)
+	require.Eventually(t, func() bool {
+		return !ui.buildStatus().Classifying
+	}, 5*time.Second, 10*time.Millisecond)
+
+	srv := httptest.NewServer(ui.routes())
+	defer srv.Close()
+
+	delReq, err := http.NewRequest(
+		http.MethodDelete,
+		srv.URL+"/api/v1/nodes?path="+url.QueryEscape(nonZero),
+		nil,
+	)
+	require.NoError(t, err)
+	delReq.Header.Set("X-GDU-Action", ui.actionToken)
+	delResp, err := http.DefaultClient.Do(delReq)
+	require.NoError(t, err)
+	delResp.Body.Close()
+	require.Equal(t, http.StatusNoContent, delResp.StatusCode)
+
+	treeReq, err := http.NewRequest(
+		http.MethodGet,
+		srv.URL+"/api/v1/tree?projection=category&path="+url.QueryEscape(root),
+		nil,
+	)
+	require.NoError(t, err)
+	treeReq.Header.Set("X-GDU-Action", ui.actionToken)
+	treeResp, err := http.DefaultClient.Do(treeReq)
+	require.NoError(t, err)
+	defer treeResp.Body.Close()
+
+	assert.Equal(t, http.StatusOK, treeResp.StatusCode)
+}
+
+func TestServeShutdownClosesOpenSSEStreams(t *testing.T) {
+	pr, pw := io.Pipe()
+	defer pr.Close()
+
+	ui, err := CreateUI(pw, analyze.CreateAnalyzer(), &config.Settings{
+		Web: config.Web{Listen: "127.0.0.1:0"},
+	})
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	serveErr := make(chan error, 1)
+	go func() {
+		err := ui.serve(ctx)
+		_ = pw.Close()
+		serveErr <- err
+	}()
+
+	reader := bufio.NewReader(pr)
+	line, err := reader.ReadString('\n')
+	require.NoError(t, err)
+	go func() { _, _ = io.Copy(io.Discard, reader) }()
+
+	rawURL := strings.TrimSpace(strings.TrimPrefix(line, "Gdu web UI running at "))
+	parsed, err := url.Parse(rawURL)
+	require.NoError(t, err)
+
+	eventsURL := "http://" + parsed.Host + "/api/v1/events?token=" + url.QueryEscape(parsed.Query().Get("token"))
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, eventsURL, nil)
+	require.NoError(t, err)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	sseReader := bufio.NewReader(resp.Body)
+	firstEvent, err := sseReader.ReadString('\n')
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(firstEvent, "data: "))
+
+	cancel()
+
+	eofDone := make(chan error, 1)
+	go func() {
+		_, readErr := io.ReadAll(sseReader)
+		eofDone <- readErr
+	}()
+
+	select {
+	case readErr := <-eofDone:
+		assert.NoError(t, readErr)
+	case <-time.After(3 * time.Second):
+		t.Fatal("SSE stream did not close on shutdown")
+	}
+
+	select {
+	case err := <-serveErr:
+		assert.NoError(t, err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("server did not shut down cleanly")
+	}
+}
+
+func TestHubSubscribeAfterCloseAllReturnsClosedChannel(t *testing.T) {
+	h := newHub()
+	h.publish("final-state")
+	h.closeAll()
+
+	ch, last := h.subscribe()
+	assert.Equal(t, "final-state", last)
+	_, open := <-ch
+	assert.False(t, open)
+}
+
+type failingFlusher struct {
+	header   http.Header
+	failOn   int
+	writes   int
+	onSecond chan struct{}
+}
+
+func (f *failingFlusher) Header() http.Header { return f.header }
+func (f *failingFlusher) WriteHeader(int)     {}
+func (f *failingFlusher) Flush()              {}
+func (f *failingFlusher) Write(p []byte) (int, error) {
+	f.writes++
+	if f.writes == f.failOn {
+		return 0, errors.New("write failed")
+	}
+	if f.writes == 1 && f.onSecond != nil {
+		close(f.onSecond)
+	}
+	return len(p), nil
+}
+
+func TestHandleEventsExitsOnWriteError(t *testing.T) {
+	t.Run("initial_write", func(t *testing.T) {
+		ui := newTestUI()
+		w := &failingFlusher{header: make(http.Header), failOn: 1}
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/events", nil)
+		req.RemoteAddr = "127.0.0.1:1234"
+		req.Host = "127.0.0.1:8080"
+
+		ui.handleEvents(w, req)
+		assert.Equal(t, 1, w.writes)
+	})
+
+	t.Run("broadcast_write", func(t *testing.T) {
+		ui := newTestUI()
+		ready := make(chan struct{})
+		w := &failingFlusher{header: make(http.Header), failOn: 2, onSecond: ready}
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/events", nil)
+		req.RemoteAddr = "127.0.0.1:1234"
+		req.Host = "127.0.0.1:8080"
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			ui.handleEvents(w, req)
+		}()
+
+		<-ready
+		ui.hub.publish(`{"scanning":false}`)
+
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Fatal("handleEvents did not exit after broadcast write error")
+		}
+		assert.Equal(t, 2, w.writes)
+	})
+}
+
+func TestAnalyzePathsEmptyIsNoOp(t *testing.T) {
+	ui := newTestUI()
+	root := t.TempDir()
+	scan(t, ui, root)
+
+	require.NoError(t, ui.AnalyzePaths(nil))
+	status := ui.buildStatus()
+	assert.Equal(t, scanStateDone, status.State)
+	assert.Equal(t, root, status.RootPath)
+}

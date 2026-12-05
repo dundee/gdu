@@ -3,7 +3,7 @@ import { OTHER_COLOR, colorAt } from './colors';
 
 // Maximum number of individually colored slices/rows before the remainder is
 // aggregated into a single "Other" bucket.
-export const MAX_SLICES = 11;
+const MAX_SLICES = 11;
 
 // metricValue returns the number a node contributes to charts/bars: disk usage
 // by default, apparent size when the user toggles it.

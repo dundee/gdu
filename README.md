@@ -3,8 +3,7 @@
 <img src="./gdu.png" alt="Gdu " width="200" align="right">
 
 [![Codecov](https://codecov.io/gh/dundee/gdu/branch/main/graph/badge.svg)](https://codecov.io/gh/dundee/gdu)
-[![Go Report Card](https://goreportcard.com/badge/github.com/dundee/gdu)](https://goreportcard.com/report/github.com/dundee/gdu)
-[![Maintainability](https://api.codeclimate.com/v1/badges/30d793274607f599e658/maintainability)](https://codeclimate.com/github/dundee/gdu/maintainability)
+[![Maintainability](https://qlty.sh/gh/dundee/projects/gdu/maintainability.svg)](https://qlty.sh/gh/dundee/projects/gdu)
 [![CodeScene Code Health](https://codescene.io/projects/13129/status-badges/code-health)](https://codescene.io/projects/13129)
 
 Pretty fast disk usage analyzer written in Go.
@@ -65,6 +64,7 @@ Flags:
       --max-age string                 Include files with mtime no older than DURATION (e.g., 7d, 2h30m, 1y2mo)
   -m, --max-cores int                  Set max cores that Gdu will use, at most 8; 0 leaves it to Go, which follows container limits
       --min-age string                 Include files with mtime at least DURATION old (e.g., 30d, 1w)
+      --min-size int                   Ignore files smaller than this size in bytes and directories without matches
       --mouse                          Use mouse
   -c, --no-color                       Do not use colorized output
       --no-confirm-quit                Do not ask for confirmation before quitting after a long scan
@@ -118,6 +118,25 @@ Basic list of actions in interactive mode (show help modal for more):
   c                                   Show/hide item count
   ?                                   Show help modal
 ```
+
+## Shell completion
+
+Generate and load completions for the current shell session:
+
+```bash
+source <(gdu completion bash) # requires bash-completion
+```
+
+```fish
+gdu completion fish | source
+```
+
+```zsh
+source <(gdu completion zsh)
+```
+
+Run `gdu completion <shell> --help` for persistent installation instructions. To scan a directory
+named `completion`, use `gdu ./completion`.
 
 ## Examples
 
@@ -377,7 +396,7 @@ echo "no-color: true" >> ~/.gdu.yaml
 
 ```
 sorting:
-    by: name // size, name, itemCount, mtime
+    by: name # size, name, itemCount, mtime
     order: desc
 ```
 

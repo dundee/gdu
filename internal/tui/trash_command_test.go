@@ -21,10 +21,12 @@ func TestSetTrashCommand(t *testing.T) {
 	defer simScreen.Fini()
 
 	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
+	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{
+		Display: config.Display{ApparentSize: true},
+		Delete:  config.Delete{TrashCommand: "rm -rf"},
+	})
 	ui.done = make(chan struct{})
 	ui.askBeforeDelete = false
-	ui.setTrashCommand("rm -rf")
 
 	err := ui.AnalyzePath("test_dir", nil)
 	assert.Nil(t, err)
@@ -57,10 +59,12 @@ func TestSetTrashCommandFailing(t *testing.T) {
 	defer simScreen.Fini()
 
 	app := testapp.CreateMockedApp(true)
-	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
+	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{
+		Display: config.Display{ApparentSize: true},
+		Delete:  config.Delete{TrashCommand: "false"},
+	})
 	ui.done = make(chan struct{})
 	ui.askBeforeDelete = false
-	ui.setTrashCommand("false")
 
 	err := ui.AnalyzePath("test_dir", nil)
 	assert.Nil(t, err)

@@ -117,6 +117,8 @@ export function TreeMap({
     }
     return new Map(rects.map((rect) => [rect.node.path, focus(rect.node)]));
   }, [focus, rects]);
+  const hoveredDeletion = hoveredNode && deletions ? deletionStateOf(deletions, hoveredNode.path) : null;
+  const hoveredDetail = hoveredNode ? tooltipDetail?.(hoveredNode) : null;
 
   return (
     <div
@@ -205,6 +207,13 @@ export function TreeMap({
                 event.stopPropagation();
                 onSelect(node);
               }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onSelect(node);
+                }
+              }}
               onDoubleClick={(event) => {
                 event.stopPropagation();
                 const targetPath = node.isDir
@@ -284,16 +293,14 @@ export function TreeMap({
               ? ` · ${formatCount(hoveredNode.itemCount)} item${hoveredNode.itemCount === 1 ? '' : 's'}`
               : ''}
           </span>
-          {deletions && deletionStateOf(deletions, hoveredNode.path) && (
+          {hoveredDeletion && (
             <span className="treemap-tooltip-detail">
-              {deletionStateOf(deletions, hoveredNode.path) === 'pending'
+              {hoveredDeletion === 'pending'
                 ? 'Deleting…'
                 : 'Deleted; the view updates when you open another directory'}
             </span>
           )}
-          {tooltipDetail?.(hoveredNode) && (
-            <span className="treemap-tooltip-detail">{tooltipDetail(hoveredNode)}</span>
-          )}
+          {hoveredDetail && <span className="treemap-tooltip-detail">{hoveredDetail}</span>}
         </div>
       )}
     </div>

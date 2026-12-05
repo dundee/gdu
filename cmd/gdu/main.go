@@ -64,6 +64,7 @@ func init() {
 
 	flags.StringSliceVarP(&af.TypeFilter, "type", "T", []string{}, "File types to include (e.g., --type yaml,json)")
 	flags.StringSliceVarP(&af.ExcludeTypeFilter, "exclude-type", "E", []string{}, "File types to exclude (e.g., --exclude-type yaml,json)")
+	flags.Int64Var(&af.MinSize, "min-size", 0, "Ignore files smaller than this size in bytes and directories without matches")
 	flags.StringSliceVarP(&af.IgnoreDirs, "ignore-dirs", "i", []string{"/proc", "/dev", "/sys", "/run"},
 		"Paths to ignore (separated by comma). Can be absolute or relative to current directory")
 	flags.StringSliceVarP(&af.IgnoreDirPatterns, "ignore-dirs-pattern", "I", []string{},
@@ -140,6 +141,8 @@ func init() {
 
 	initConfig()
 	setDefaults()
+	// Cobra otherwise hides its completion command from help on a root-only CLI.
+	rootCmd.InitDefaultCompletionCmd("completion")
 }
 
 func runE(command *cobra.Command, args []string) error {

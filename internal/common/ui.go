@@ -1,8 +1,10 @@
-// Package common contains commong logic and interfaces used across Gdu
+// Package common contains common logic and interfaces used across Gdu
 // nolint: revive //Why: this is common package
 package common
 
 import (
+	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"time"
@@ -39,6 +41,7 @@ type UI struct {
 	annexedSize     bool
 	archiveBrowsing bool
 	timeFilter      analyze.TimeFilter
+	minSize         int64
 }
 
 // NewUI returns the state the frontends share for the settings s, scanning
@@ -61,11 +64,15 @@ func NewUI(analyzer analyze.Analyzer, s *config.Settings) *UI {
 		exclusiveSize:          s.Scan.ExclusiveSize,
 		annexedSize:            s.Scan.AnnexedSize,
 		archiveBrowsing:        s.Scan.ArchiveBrowsing,
+		minSize:                s.Scan.MinSize,
 	}
 	if filter, loc := s.Scan.TimeFilter, s.Scan.TimeLocation; filter != nil {
 		ui.timeFilter = func(mtime time.Time) bool {
 			return filter.IncludeByTimeFilter(mtime, loc)
 		}
+		ui.FilteringFiles = true
+	}
+	if s.Scan.MinSize > 0 {
 		ui.FilteringFiles = true
 	}
 	return ui
@@ -77,6 +84,7 @@ func (ui *UI) ScanOptions() analyze.Options {
 		IgnoreDir:       ui.CreateIgnoreFunc(),
 		IgnoreFile:      ui.CreateFileTypeFilter(),
 		TimeFilter:      ui.timeFilter,
+		MinSize:         ui.minSize,
 		FollowSymlinks:  ui.followSymlinks,
 		AnnexedSize:     ui.annexedSize,
 		ExclusiveSize:   ui.exclusiveSize,
@@ -224,4 +232,63 @@ func FormatNumber(n int64) string {
 		}
 	}
 	return string(out)
+}
+
+// SplitSize formats size into its numeric string and unit suffix (including
+// the leading space), using SI (base 1000) or binary (base 1024) prefixes.
+func SplitSize(size int64, useSI bool) (value, unit string) {
+	fsize := float64(size)
+	asize := math.Abs(fsize)
+
+	if useSI {
+		switch {
+		case asize >= E:
+			return fmt.Sprintf("%.1f", fsize/E), " EB"
+		case asize >= P:
+			return fmt.Sprintf("%.1f", fsize/P), " PB"
+		case asize >= T:
+			return fmt.Sprintf("%.1f", fsize/T), " TB"
+		case asize >= G:
+			return fmt.Sprintf("%.1f", fsize/G), " GB"
+		case asize >= M:
+			return fmt.Sprintf("%.1f", fsize/M), " MB"
+		case asize >= K:
+			return fmt.Sprintf("%.1f", fsize/K), " kB"
+		default:
+			return strconv.FormatInt(size, 10), " B"
+		}
+	}
+
+	switch {
+	case asize >= Ei:
+		return fmt.Sprintf("%.1f", fsize/Ei), " EiB"
+	case asize >= Pi:
+		return fmt.Sprintf("%.1f", fsize/Pi), " PiB"
+	case asize >= Ti:
+		return fmt.Sprintf("%.1f", fsize/Ti), " TiB"
+	case asize >= Gi:
+		return fmt.Sprintf("%.1f", fsize/Gi), " GiB"
+	case asize >= Mi:
+		return fmt.Sprintf("%.1f", fsize/Mi), " MiB"
+	case asize >= Ki:
+		return fmt.Sprintf("%.1f", fsize/Ki), " KiB"
+	default:
+		return strconv.FormatInt(size, 10), " B"
+	}
+}
+
+// SplitCount formats an item count into its compact numeric string and suffix.
+func SplitCount(count int64) (value, unit string) {
+	count64 := float64(count)
+
+	switch {
+	case count64 >= G:
+		return fmt.Sprintf("%.1f", count64/G), "G"
+	case count64 >= M:
+		return fmt.Sprintf("%.1f", count64/M), "M"
+	case count64 >= K:
+		return fmt.Sprintf("%.1f", count64/K), "k"
+	default:
+		return strconv.FormatInt(count, 10), ""
+	}
 }

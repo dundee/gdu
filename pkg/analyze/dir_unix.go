@@ -1,4 +1,4 @@
-//go:build darwin || netbsd || freebsd
+//go:build darwin || netbsd || freebsd || linux || openbsd
 
 package analyze
 

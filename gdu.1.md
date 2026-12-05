@@ -12,6 +12,8 @@ gdu - Pretty fast disk usage analyzer written in Go
 
 **gdu \[flags\] \[directory_to_scan...\]**
 
+**gdu completion bash|fish|zsh**
+
 # DESCRIPTION
 
 Pretty fast disk usage analyzer written in Go.
@@ -26,6 +28,10 @@ and presented together under a virtual top level directory named
 rejected, as scanning both would count the nested part twice. Exporting
 (\--output-file) and database storage (\--db) accept a single directory
 only.
+
+Generate shell completion scripts with **gdu completion**. Run
+**gdu completion** *shell* **\--help** for installation instructions.
+To scan a directory named completion, specify **./completion**.
 
 # OPTIONS
 
@@ -60,6 +66,8 @@ only.
 **\--max-age** Include files with mtime no older than DURATION (e.g., 7d, 2h30m, 1y2mo)
 
 **\--min-age** Include files with mtime at least DURATION old (e.g., 30d, 1w)
+
+**\--min-size** Ignore files smaller than this size in bytes and directories without matches. Directories that could not be read in full are kept.
 
 **\--since** Include files with mtime >= WHEN. WHEN accepts RFC3339 timestamp (e.g., 2025-08-11T01:00:00-07:00) or date only YYYY-MM-DD (calendar-day compare; includes the whole day)
 
