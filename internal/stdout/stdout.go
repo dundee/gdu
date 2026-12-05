@@ -179,8 +179,13 @@ func (ui *UI) AnalyzePath(path string, _ fs.Item) error {
 	// default 4096-byte directory overhead instead of the real values.
 	info, err := os.Stat(path)
 	if err == nil && info.Mode().IsRegular() {
+		options := ui.ScanOptions()
+		if options.TimeFilter != nil && !options.TimeFilter(info.ModTime()) {
+			return nil
+		}
+
 		file := analyze.CreateFileItem(path, info)
-		if ui.ScanOptions().ExclusiveSize {
+		if options.ExclusiveSize {
 			file.Usage, file.SharedUsage = measureSharedUsage(path, info, file.Usage)
 		}
 		ui.printTotalItem(file)

@@ -9,14 +9,17 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dundee/gdu/v6/internal/config"
 	"github.com/dundee/gdu/v6/internal/testanalyze"
 	"github.com/dundee/gdu/v6/internal/testdev"
 	"github.com/dundee/gdu/v6/internal/testdir"
+	"github.com/dundee/gdu/v6/internal/timefilter"
 	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/device"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func init() {
@@ -136,6 +139,39 @@ func TestShowSummaryApparentSizeForFilePath(t *testing.T) {
 	// With apparent size, a 5-byte file should show "5 B", not "4.0 KiB"
 	assert.Contains(t, out, "5 B")
 	assert.Contains(t, out, "small.txt")
+}
+
+func TestAnalyzeDirectFileWithTimeFilter(t *testing.T) {
+	cutoff := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
+	filter, err := timefilter.NewTimeFilter("2025-01-01", "", "", "", cutoff, time.UTC)
+	require.NoError(t, err)
+	settings := &config.Settings{Scan: config.Scan{TimeFilter: filter, TimeLocation: time.UTC}}
+
+	for _, tc := range []struct {
+		name     string
+		mtime    time.Time
+		included bool
+	}{
+		{name: "excluded", mtime: cutoff.AddDate(-1, 0, 0)},
+		{name: "included", mtime: cutoff.AddDate(1, 0, 0), included: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "small.txt")
+			require.NoError(t, os.WriteFile(path, []byte("hello"), 0o644))
+			require.NoError(t, os.Chtimes(path, tc.mtime, tc.mtime))
+
+			var output bytes.Buffer
+			ui := CreateStdoutUI(&output, io.Discard, analyze.CreateTopDirAnalyzer(), settings)
+			require.NoError(t, ui.AnalyzePath(path, nil))
+			require.NoError(t, ui.StartUILoop())
+
+			if tc.included {
+				assert.Contains(t, output.String(), "small.txt")
+			} else {
+				assert.Empty(t, output.String())
+			}
+		})
+	}
 }
 
 // A file given as the path is measured as a scan measures files, so
