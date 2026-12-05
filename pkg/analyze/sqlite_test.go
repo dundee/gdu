@@ -5,6 +5,7 @@ package analyze
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1163,4 +1164,50 @@ func BenchmarkSqliteAnalyzeDir(b *testing.B) {
 		analyzer.AnalyzeDir(context.Background(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }})
 		analyzer.storage.Close()
 	}
+}
+
+// A directory a scan leaves out is removed with what it holds, and the totals
+// of its parent are left as they are, inside the bulk insert or without one.
+func TestSqliteDiscardItemTree(t *testing.T) {
+	for _, bulk := range []bool{true, false} {
+		t.Run(fmt.Sprintf("bulk=%v", bulk), func(t *testing.T) {
+			storage, err := openSqliteStorage(filepath.Join(t.TempDir(), "test.db"))
+			require.NoError(t, err)
+			defer storage.Close()
+
+			if bulk {
+				require.NoError(t, storage.BeginBulkInsert())
+			}
+			rootID, err := storage.InsertItem(nil, "root", true, 7, 7, time.Time{}, 3, 0, ' ')
+			require.NoError(t, err)
+			dirID, err := storage.InsertItem(&rootID, "dir", true, 0, 0, time.Time{}, 1, 0, ' ')
+			require.NoError(t, err)
+			fileID, err := storage.InsertItem(&dirID, "file", false, 1, 1, time.Time{}, 1, 0, ' ')
+			require.NoError(t, err)
+
+			require.NoError(t, storage.discardItemTree(dirID))
+			if bulk {
+				require.NoError(t, storage.EndBulkInsert())
+			}
+
+			_, err = storage.GetItemByID(dirID)
+			assert.Error(t, err)
+			_, err = storage.GetItemByID(fileID)
+			assert.Error(t, err)
+			root, err := storage.GetItemByID(rootID)
+			require.NoError(t, err)
+			assert.Equal(t, int64(7), root.GetSize())
+			assert.Equal(t, int64(3), root.GetItemCount())
+		})
+	}
+}
+
+func TestSqliteDiscardItemTreeReportsDBError(t *testing.T) {
+	storage, err := openSqliteStorage(filepath.Join(t.TempDir(), "test.db"))
+	require.NoError(t, err)
+	defer storage.Close()
+
+	_, err = storage.db.Exec("DROP TABLE items")
+	require.NoError(t, err)
+	assert.Error(t, storage.discardItemTree(1))
 }
