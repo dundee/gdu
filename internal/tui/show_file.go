@@ -83,9 +83,7 @@ func (ui *UI) showFile() *tview.TextView {
 			if err := f.Close(); err != nil {
 				slog.Warn("closing file", "path", path, "err", err)
 			}
-			ui.currentDirLabel.SetText("[::b] --- " +
-				strings.TrimPrefix(ui.currentDirPath, build.RootPathPrefix) +
-				" ---").SetDynamicColors(true)
+			ui.currentDirLabel.SetText(ui.currentDirLabelText()).SetDynamicColors(true)
 			ui.pages.RemovePage("file")
 			ui.app.SetFocus(ui.table)
 			return event
@@ -102,11 +100,8 @@ func (ui *UI) showFile() *tview.TextView {
 		return event
 	})
 
-	grid := tview.NewGrid().SetRows(1, 1, 0, 1).SetColumns(0)
-	grid.AddItem(ui.header, 0, 0, 1, 1, 0, 0, false).
-		AddItem(ui.currentDirLabel, 1, 0, 1, 1, 0, 0, false).
-		AddItem(file, 2, 0, 1, 1, 0, 0, true).
-		AddItem(ui.footerLabel, 3, 0, 1, 1, 0, 0, false)
+	grid := tview.NewGrid()
+	ui.populateGrid(grid, file, nil, ui.footerLabel)
 
 	ui.pages.HidePage("background")
 	ui.pages.AddPage("file", grid, true, true)

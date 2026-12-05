@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// durationPartRE matches number+unit pairs (mo must come before m to avoid greedy matching).
+var durationPartRE = regexp.MustCompile(`(\d+)(mo|s|m|h|d|w|y)`)
+
 // TimeBound represents a parsed time filter value that can be either an instant or a date-only value
 type TimeBound struct {
 	instant  *time.Time // absolute instant (UTC)
@@ -174,9 +177,7 @@ func parseDuration(input string) (time.Duration, error) {
 	// Remove whitespace and convert to lowercase
 	input = strings.ToLower(strings.ReplaceAll(input, " ", ""))
 
-	// Regex to match number+unit pairs (mo must come before m to avoid greedy matching)
-	re := regexp.MustCompile(`(\d+)(mo|s|m|h|d|w|y)`)
-	matches := re.FindAllStringSubmatch(input, -1)
+	matches := durationPartRE.FindAllStringSubmatch(input, -1)
 
 	if len(matches) == 0 {
 		return 0, fmt.Errorf("invalid duration format %q. Use combinations like 7d, 2h30m, 1y2mo", input)

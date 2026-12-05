@@ -5,7 +5,7 @@ import "github.com/fatih/color"
 // Progress runes are the frames of the spinner shown while working.
 var (
 	ProgressRunes      = []rune(`⠇⠏⠋⠙⠹⠸⠼⠴⠦⠧`)
-	ASCIIProgressRunes = []rune(`-\\|/`)
+	ASCIIProgressRunes = []rune(`-\|/`)
 )
 
 // SpinnerRunes returns the frames of the spinner, in ASCII when noUnicode.

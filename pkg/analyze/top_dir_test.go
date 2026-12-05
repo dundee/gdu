@@ -121,7 +121,7 @@ func TestSimpleDirGetFilesDirVsFile(t *testing.T) {
 
 	assert.True(t, d.IsDir())
 	assert.Equal(t, "root", d.GetName())
-	assert.Equal(t, "./root", d.GetPath())
+	assert.Equal(t, "root", d.GetPath())
 
 	var items []fs.Item
 	for item := range d.GetFiles(fs.SortBySize, fs.SortAsc) {

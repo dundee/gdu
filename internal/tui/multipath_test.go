@@ -174,7 +174,7 @@ func TestEnteringAndLeavingARootUnderTheVirtualDir(t *testing.T) {
 func TestHandleLeftAtVirtualRootDoesNotBrowseParent(t *testing.T) {
 	first, second := createMultiTestDirs(t)
 	ui := analyzeMultiplePaths(t, []string{first, second})
-	ui.setBrowseParentDirs()
+	ui.browseParentDirs = true
 
 	ui.handleLeft()
 

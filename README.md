@@ -64,6 +64,7 @@ Flags:
       --max-age string                 Include files with mtime no older than DURATION (e.g., 7d, 2h30m, 1y2mo)
   -m, --max-cores int                  Set max cores that Gdu will use, at most 8; 0 leaves it to Go, which follows container limits
       --min-age string                 Include files with mtime at least DURATION old (e.g., 30d, 1w)
+      --min-size int                   Ignore files smaller than this size in bytes and directories without matches
       --mouse                          Use mouse
   -c, --no-color                       Do not use colorized output
       --no-confirm-quit                Do not ask for confirmation before quitting after a long scan
@@ -117,6 +118,25 @@ Basic list of actions in interactive mode (show help modal for more):
   c                                   Show/hide item count
   ?                                   Show help modal
 ```
+
+## Shell completion
+
+Generate and load completions for the current shell session:
+
+```bash
+source <(gdu completion bash) # requires bash-completion
+```
+
+```fish
+gdu completion fish | source
+```
+
+```zsh
+source <(gdu completion zsh)
+```
+
+Run `gdu completion <shell> --help` for persistent installation instructions. To scan a directory
+named `completion`, use `gdu ./completion`.
 
 ## Examples
 
@@ -188,7 +208,7 @@ Export mode (flag `-o`) outputs all usage data as JSON, which can be later opene
 
 Combining `--top` with `-o` exports the selected files and the directory hierarchy needed to preserve their paths.
 
-The export is in ncdu's format, so `ncdu -f` opens it too. As ncdu reads it, a directory's `dsize` is the disk usage of the directory itself; its totals, which gdu reads back, are in `gdu_asize`, `gdu_dsize` and `items`, keys ncdu ignores. Exports written by earlier gdu versions, with the totals in `asize` and `dsize`, and exports written by ncdu are read as they were meant. By default the export includes every attribute. Use `--output-attrs=asize,dsize` to emit only selected optional attributes; `name` is always included. Available attributes are `asize`, `dsize`, `shsize`, `items`, `mtime`, `notreg`, and `ino`. A directory that could not be read in full carries `"read_error":true`.
+The export is in ncdu's format, so `ncdu -f` opens it too. As ncdu reads it, a directory's `dsize` is the disk usage of the directory itself; its totals, which gdu reads back, are in `gdu_asize`, `gdu_dsize` and `items`, keys ncdu ignores. Exports written by earlier gdu versions, with the totals in `asize` and `dsize`, and exports written by ncdu are read as they were meant. By default the export includes every attribute. Use `--output-attrs=asize,dsize` to emit only selected optional attributes; `name` is always included. Available attributes are `asize`, `dsize`, `shsize`, `items`, `mtime`, `notreg`, and `ino`. A directory that could not be read in full carries `"read_error":true`. When importing, `notreg` and `hlnkc` mark a non-regular or hard-linked file only when they are `true`; an explicit `false` is treated like an omitted flag.
 
 Gdu honors `BLOCK_SIZE` and `BLOCKSIZE` in terminal output. `BLOCK_SIZE` takes precedence; both accept GNU coreutils block-size values such as `1K`, `kB`, `human-readable`, and `si`. Explicit size-format flags override these environment variables. Exported JSON always retains raw byte values.
 
@@ -378,7 +398,7 @@ echo "no-color: true" >> ~/.gdu.yaml
 
 ```
 sorting:
-    by: name // size, name, itemCount, mtime
+    by: name # size, name, itemCount, mtime
     order: desc
 ```
 

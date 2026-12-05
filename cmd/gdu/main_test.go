@@ -12,6 +12,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestHelpShowsShellCompletion(t *testing.T) {
+	var output bytes.Buffer
+	rootCmd.SetOut(&output)
+	t.Cleanup(func() { rootCmd.SetOut(nil) })
+
+	require.NoError(t, rootCmd.Help())
+	assert.Contains(t, output.String(), "completion")
+	for _, shell := range []string{"bash", "fish", "zsh"} {
+		command, _, err := rootCmd.Find([]string{"completion", shell})
+		require.NoError(t, err)
+		assert.Equal(t, shell, command.Name())
+	}
+}
+
 func TestNoViewFileFlagRegistered(t *testing.T) {
 	flag := rootCmd.Flags().Lookup("no-view-file")
 	if flag == nil {
@@ -42,6 +56,16 @@ func TestShowSymlinkTargetFlagRegistered(t *testing.T) {
 	if flag.DefValue != "false" {
 		t.Fatalf("expected show-symlink-target to default to false, got %q", flag.DefValue)
 	}
+}
+
+func TestMinSizeFlagRegistered(t *testing.T) {
+	flag := rootCmd.Flags().Lookup("min-size")
+	require.NotNil(t, flag)
+	assert.Equal(t, "0", flag.DefValue)
+
+	t.Cleanup(func() { _ = rootCmd.Flags().Set("min-size", "0") })
+	require.NoError(t, rootCmd.Flags().Set("min-size", "1024"))
+	assert.Equal(t, int64(1024), af.MinSize)
 }
 
 func TestShowSymlinkTargetFlagCanBeSet(t *testing.T) {

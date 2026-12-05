@@ -93,3 +93,15 @@ func (f *foreignNode) UpdateStats(filteringFiles bool) *fs.HardLinks {
 	f.updated = true
 	return f.Node.UpdateStats(filteringFiles)
 }
+
+type changeableOnlyDir struct{ fs.Item }
+
+func (changeableOnlyDir) RemoveFile(fs.Item) {}
+func (changeableOnlyDir) AddFile(fs.Item)    {}
+
+func TestReplaceEntryRejectsDirWithoutStatsHolder(t *testing.T) {
+	top := &Dir{File: &File{Name: "top"}, BasePath: "/"}
+	d := changeableOnlyDir{Item: top}
+	err := ReplaceEntry(d, &File{Name: "a", Parent: top}, &File{Name: "b"})
+	assert.ErrorIs(t, err, ErrNotChangeable)
+}

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -256,4 +257,36 @@ func TestDeletionIsDisabledWithoutAskingToo(t *testing.T) {
 
 	assert.True(t, ui.pages.HasPage("confirm"))
 	assert.DirExists(t, "test_dir/nested")
+}
+
+func TestPartialForegroundDeletionUnmarksAndRefreshes(t *testing.T) {
+	fin := testdir.CreateTestDir()
+	defer fin()
+
+	ui := enterNested(t)
+	fileRow := rowOf(t, ui, "file2")
+	dirRow := rowOf(t, ui, "subnested")
+	fileItem, _ := ui.rowItem(fileRow, 0)
+	dirItem, _ := ui.rowItem(dirRow, 0)
+	ui.markedItems[fileItem] = struct{}{}
+	ui.markedItems[dirItem] = struct{}{}
+
+	var firstDeleted fs.Item
+	ui.newDeleter = fakeDeleter(func(_ fs.Item, item fs.Item) error {
+		if firstDeleted == nil {
+			firstDeleted = item
+			return nil
+		}
+		return errors.New("permission denied")
+	})
+
+	n := drawsQueued(ui)
+	deleteNow(ui, ActionDelete)
+	waitDone(t, ui)
+	runDrawsSince(ui, n)
+
+	require.NotNil(t, firstDeleted)
+	assert.NotContains(t, ui.markedItems, firstDeleted)
+	assert.Len(t, ui.markedItems, 1)
+	assert.True(t, ui.pages.HasPage("error"))
 }

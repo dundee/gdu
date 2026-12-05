@@ -84,6 +84,31 @@ func TestAnalyzePathWithTop(t *testing.T) {
 	assert.Contains(t, reportOutput.String(), `"name":"subnested"`)
 }
 
+func TestExportSharedUsage(t *testing.T) {
+	root := &analyze.Dir{File: &analyze.File{Name: "root"}, BasePath: "."}
+	root.AddFile(&analyze.File{Name: "clone", Size: 8192, Usage: 4096, SharedUsage: 4096})
+
+	for _, tc := range []struct {
+		name    string
+		display config.Display
+	}{
+		{name: "full"},
+		{name: "top", display: config.Display{Top: 1}},
+		{name: "depth", display: config.Display{Depth: 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var reportOutput bytes.Buffer
+			ui := CreateExportUI(io.Discard, &reportOutput, analyze.CreateAnalyzer(), &config.Settings{
+				Display: tc.display,
+				Export:  config.Export{Attributes: fs.JSONAttributes{"shsize": {}}},
+			})
+
+			assert.NoError(t, ui.exportDir(root))
+			assert.Contains(t, reportOutput.String(), `{"name":"clone","shsize":4096}`)
+		})
+	}
+}
+
 func TestAnalyzePathWithTopAndTypeFilter(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()

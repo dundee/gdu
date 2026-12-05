@@ -11,8 +11,8 @@ Vocabulary: _module, interface, depth, seam, adapter, leverage, locality_ (see t
 complexity vanish it was a pass-through; if complexity reappears across N callers
 it was earning its keep.
 
-No `CONTEXT.md` or ADRs exist yet, so the code's own domain terms are used:
-_analyzer_, _Item_, _Dir_, _storage strategy_, _hard-link tracker_.
+Domain vocabulary is defined in `CONTEXT.md` and settled architectural decisions
+live in `docs/adr/`.
 
 ---
 
@@ -57,7 +57,9 @@ to do with them. The stable-order analyzer is gone.
 ## P1 — Consolidate size/count formatting into one `common` module
 
 **Strength: Strong**
-
+**Status: Done.** Binary/SI size formatting and compact count formatting live in
+`internal/common.SplitSize` and `internal/common.SplitCount`; `stdout`, `report`,
+and `tui` only wrap the formatted value in their own colour styling.
 - **Files:** `stdout/stdout.go:596` & `:618`; `report/export.go:328` & `:350`;
   `tui/format.go:281` & `:302` (size); `stdout/stdout.go:564` & `tui/format.go:263`
   (count). Constants already shared in `internal/common/ui.go`.
@@ -75,7 +77,7 @@ to do with them. The stable-order analyzer is gone.
 
 ---
 
-## P2 — Collapse the empty-directory size to a single constant — **mostly done**
+## P2 — Collapse the empty-directory size to a single constant — **done**
 
 **Strength: Strong** (cheap, high-correctness)
 
@@ -88,10 +90,8 @@ to do with them. The stable-order analyzer is gone.
   usage that the in-memory analyzer did not. An empty directory reported 4096/4096 instead
   of 512/0, and the error compounded up the tree. Fixed, with
   `TestEmptyDirStatsAcrossAnalyzers` locking parity across all five analyzers.
-- **Remaining:** `zipdir.go:164-165` and `tardir.go:241-242` still seed synthetic archive
-  directories with `Size: 4096, Usage: 4096`. These are dead values — `Dir.updateStats`
-  overwrites them — but they are misleading and should be dropped or set from
-  `EmptyDirSize`.
+- **Completed:** `zipdir.go` and `tardir.go` no longer seed synthetic archive
+  directories with `4096`.
 - **Benefits:** _Locality_ — one number, one place; removes silent per-analyzer divergence.
 
 ---

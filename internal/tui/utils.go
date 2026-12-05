@@ -25,7 +25,10 @@ var (
 )
 
 func getDeviceUsagePart(item *device.Device, useOld bool) string {
-	part := int(float64(item.Size-item.Free) / float64(item.Size) * 100.0)
+	var part int
+	if item.Size > 0 {
+		part = int(float64(item.Size-item.Free) / float64(item.Size) * 100.0)
+	}
 	if useOld {
 		return getUsageGraphOld(part)
 	}

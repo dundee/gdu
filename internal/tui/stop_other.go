@@ -15,8 +15,11 @@ func stopProcess() error {
 	defer signal.Stop(sigChan)
 
 	err := syscall.Kill(syscall.Getpid(), syscall.SIGTSTP)
+	if err != nil {
+		return err
+	}
 	// wait continue
 	<-sigChan
 
-	return err
+	return nil
 }

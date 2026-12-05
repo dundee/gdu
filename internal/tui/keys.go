@@ -201,9 +201,10 @@ func (ui *UI) handleInfoPageEvents(key *tcell.EventKey) *tcell.EventKey {
 func (ui *UI) handleCtrlZ(key *tcell.EventKey) *tcell.EventKey {
 	if key.Key() == tcell.KeyCtrlZ {
 		ui.app.Suspend(func() {
-			termApp := ui.app.(*tview.Application)
-			termApp.Lock()
-			defer termApp.Unlock()
+			if termApp, ok := ui.app.(*tview.Application); ok {
+				termApp.Lock()
+				defer termApp.Unlock()
+			}
 
 			err := stopProcess()
 			if err != nil {
@@ -221,8 +222,6 @@ func (ui *UI) handleCtrlZ(key *tcell.EventKey) *tcell.EventKey {
 const confirmQuitMinScanDuration = 3 * time.Second
 
 func (ui *UI) handleQuit(key *tcell.EventKey) *tcell.EventKey {
-	clearTerminalProgress()
-
 	// do not re-trigger quitting while a confirmation dialog is open
 	if ui.pages.HasPage("confirm") {
 		return key
@@ -272,6 +271,7 @@ func (ui *UI) shouldConfirmQuit() bool {
 }
 
 func (ui *UI) doQuit(printCurrentDirPath bool) {
+	clearTerminalProgress()
 	ui.app.Stop()
 	ui.printMarkedPaths()
 	if printCurrentDirPath {
@@ -493,22 +493,10 @@ func (ui *UI) handleFiltering(key *tcell.EventKey) *tcell.EventKey {
 func (ui *UI) handleMainActions(key *tcell.EventKey) *tcell.EventKey {
 	switch typedRune(key) {
 	case 'd':
-		if ui.isInArchive() {
-			ui.showErr("Deletion is not supported in archives", nil)
-			return nil
-		}
 		ui.handleDelete(ActionDelete)
 	case 'e':
-		if ui.isInArchive() {
-			ui.showErr("Deletion is not supported in archives", nil)
-			return nil
-		}
 		ui.handleDelete(ActionEmpty)
 	case 'D':
-		if ui.isInArchive() {
-			ui.showErr("Deletion is not supported in archives", nil)
-			return nil
-		}
 		ui.handleDelete(ActionMoveToTrash)
 	case 'v':
 		if ui.isInArchive() {
@@ -640,6 +628,10 @@ func (ui *UI) handleRight() {
 
 func (ui *UI) handleDelete(action DeleteAction) {
 	if ui.currentDir == nil {
+		return
+	}
+	if ui.isInArchive() {
+		ui.showErr("Deletion is not supported in archives", nil)
 		return
 	}
 	// the "/.." row stands for the parent dir, which is never deleted

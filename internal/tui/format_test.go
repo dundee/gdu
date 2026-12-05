@@ -198,7 +198,7 @@ func TestSizeBarWithPercentage(t *testing.T) {
 
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
-	ui.setShowBarPercentage()
+	ui.showBarPercentage = true
 
 	dir := &analyze.Dir{
 		File: &analyze.File{
@@ -221,7 +221,7 @@ func TestSizeBarWithPercentagePartial(t *testing.T) {
 
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
-	ui.setShowBarPercentage()
+	ui.showBarPercentage = true
 	ui.useOldSizeBar = true
 
 	dir := &analyze.Dir{

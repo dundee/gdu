@@ -85,10 +85,12 @@ func extentBytes(path string, perRequest uint32) (exclusive, shared int64, err e
 	var exclusiveTotal, sharedTotal uint64
 	var start uint64
 	for {
-		*req = fiemapRequest{} // the kernel only fills in what it maps
 		req.start = start
 		req.length = fiemapMaxOffset - start
+		req.flags = 0
+		req.mappedCount = 0
 		req.extentCount = perRequest
+		req.reserved = 0
 
 		errno := fiemapIoctl(fd, req)
 		if errno != 0 {

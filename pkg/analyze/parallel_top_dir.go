@@ -2,12 +2,9 @@ package analyze
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"sync"
 )
-
-var pathSep = string(os.PathSeparator)
 
 var _ Analyzer = (*TopDirAnalyzer)(nil)
 
@@ -144,3 +141,5 @@ func (s *topDirSink) addDir(parent, child *topDirNode) {
 		IsDir:     true,
 	})
 }
+
+func (*topDirSink) discardDir(*topDirNode, *topDirNode) {}

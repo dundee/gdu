@@ -42,12 +42,14 @@ export function TreeMapView() {
     projection,
     setProjection,
     deletions,
+    showHelp,
   } = useGduModel();
 
   const [treeLoading, setTreeLoading] = useState(false);
   const [treeError, setTreeError] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [categories, setCategories] = useState<CategoriesResponse | null>(null);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<Category | null>(null);
 
   const byCategory = projection === 'category';
@@ -71,6 +73,7 @@ export function TreeMapView() {
     }
     let cancelled = false;
     setCategories(null);
+    setCategoriesError(null);
     if (classifying) {
       return;
     }
@@ -80,7 +83,11 @@ export function TreeMapView() {
           setCategories(resp);
         }
       })
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setCategoriesError(err instanceof Error ? err.message : String(err));
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -90,7 +97,13 @@ export function TreeMapView() {
   // directory. Cached in the model rather than here so toggling back to this
   // view for the same path does not re-fetch.
   useEffect(() => {
-    if (view !== 'treemap' || currentPath === null || treePath === treeKey || (byCategory && classifying)) {
+    if (view !== 'treemap' || currentPath === null) {
+      setTreeLoading(false);
+      return;
+    }
+    if (treePath === treeKey || (byCategory && classifying)) {
+      setTreeLoading(false);
+      setTreeError(null);
       return;
     }
     let cancelled = false;
@@ -145,7 +158,7 @@ export function TreeMapView() {
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
         return;
       }
-      if (deleteCandidate) {
+      if (deleteCandidate || showHelp) {
         return;
       }
       // Ctrl+D and Cmd+D bookmark the page, Ctrl+O and Cmd+O open a file:
@@ -180,6 +193,7 @@ export function TreeMapView() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     deleteCandidate,
+    showHelp,
     requestDelete,
     revealSelected,
     selectedNode,
@@ -267,6 +281,7 @@ export function TreeMapView() {
         <CategoryLegend
           projection={projection}
           categories={categories}
+          error={categoriesError}
           apparent={effectiveApparent}
           useSIPrefix={useSIPrefix}
           filter={categoryFilter}

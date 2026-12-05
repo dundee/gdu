@@ -131,6 +131,24 @@ func TestTranslateGitignorePattern(t *testing.T) {
 			skips:   []string{"yx", "x"},
 		},
 		{
+			name:    "POSIX character class",
+			pattern: "[[:digit:]]x",
+			matches: []string{"2x", "a/2x"},
+			skips:   []string{"ax", "x", "2"},
+		},
+		{
+			name:    "POSIX character class among other chars",
+			pattern: "v[._[:digit:]]",
+			matches: []string{"v1", "v.", "v_"},
+			skips:   []string{"va", "v"},
+		},
+		{
+			name:    "negated POSIX character class",
+			pattern: "[![:alpha:]]*.tmp",
+			matches: []string{"1a.tmp", "x/_.tmp"},
+			skips:   []string{"a1.tmp"},
+		},
+		{
 			name:    "unclosed character class is a literal bracket",
 			pattern: "foo[bar",
 			matches: []string{"foo[bar"},
@@ -177,7 +195,7 @@ func TestTranslateGitignorePattern(t *testing.T) {
 func TestSetIgnoreFromGitignoreFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".gitignore")
-	content := "# comment line\n\nnode_modules/\ntarget\n/build\n*.class\n"
+	content := "# comment line\n\nnode_modules/\ntarget\n/build\n*.class\n[[:digit:]]x/\n"
 	err := os.WriteFile(path, []byte(content), 0o600)
 	assert.Nil(t, err)
 
@@ -193,6 +211,8 @@ func TestSetIgnoreFromGitignoreFile(t *testing.T) {
 	assert.False(t, shouldBeIgnored("build", "/scan/root/deep/build"))
 	assert.False(t, shouldBeIgnored("build", "/other/root/build"))
 	assert.False(t, shouldBeIgnored("xxx", "/scan/root/xxx"))
+	assert.True(t, shouldBeIgnored("2x", "/scan/root/b/2x"))
+	assert.False(t, shouldBeIgnored("ax", "/scan/root/b/ax"))
 }
 
 func TestSetIgnoreFromGitignoreNegatedPattern(t *testing.T) {

@@ -197,6 +197,7 @@ var oneOffSettings = map[string]bool{
 	"until":             true,
 	"max-age":           true,
 	"min-age":           true,
+	"min-size":          true,
 }
 
 // writeConfig writes what the user configured to the user config file: the

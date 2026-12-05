@@ -32,7 +32,7 @@ func TestFormatSymlinkRow(t *testing.T) {
 
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{Colors: true}})
-	ui.setShowSymlinkTarget(true)
+	ui.showSymlinkTarget = true
 
 	symlinkRow := ui.formatFileRow(newSymlinkTestFile(), rowMaxima{usage: 100, size: 100}, false, false)
 
@@ -67,7 +67,7 @@ func TestSymlinkTargetInfoLine(t *testing.T) {
 
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{Colors: true}})
-	ui.setShowSymlinkTarget(true)
+	ui.showSymlinkTarget = true
 
 	line := ui.symlinkTargetInfoLine(newSymlinkTestFile())
 	if !bytes.Contains([]byte(line), []byte("Target:")) {
@@ -96,7 +96,7 @@ func TestSymlinkTargetInfoLineForNonSymlink(t *testing.T) {
 
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{Colors: true}})
-	ui.setShowSymlinkTarget(true)
+	ui.showSymlinkTarget = true
 
 	regular := &analyze.File{Name: "file", Size: 5}
 	if line := ui.symlinkTargetInfoLine(regular); line != "" {

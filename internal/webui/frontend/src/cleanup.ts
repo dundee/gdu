@@ -44,7 +44,7 @@ export function amountValue(amount: Amount, apparent: boolean): number {
 }
 
 // candidateBytes is the space taken by candidates within node.
-export function candidateBytes(node: Node, apparent: boolean): number {
+function candidateBytes(node: Node, apparent: boolean): number {
   let sum = 0;
   for (const amount of Object.values(node.categoryTotals ?? {})) {
     if (amount) {

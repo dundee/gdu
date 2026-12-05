@@ -214,22 +214,7 @@ func (ui *UI) showDir() {
 		rowIndex++
 	}
 
-	var footerNumberColor, footerTextColor string
-	if ui.UseColors {
-		footerNumberColor = fmt.Sprintf(
-			"[%s:%s:b]",
-			ui.footerNumberColor,
-			ui.footerBackgroundColor,
-		)
-		footerTextColor = fmt.Sprintf(
-			"[%s:%s:-]",
-			ui.footerTextColor,
-			ui.footerBackgroundColor,
-		)
-	} else {
-		footerNumberColor = "[black:white:b]"
-		footerTextColor = blackOnWhite
-	}
+	footerNumberColor, footerTextColor := ui.footerColors()
 
 	selected := ""
 	if len(ui.markedItems) > 0 {
@@ -296,22 +281,7 @@ func (ui *UI) showDevices() {
 		ui.table.SetCell(i+1, 5, tview.NewTableCell(textColor+device.MountPoint).SetReference(ui.devices[i]))
 	}
 
-	var footerNumberColor, footerTextColor string
-	if ui.UseColors {
-		footerNumberColor = fmt.Sprintf(
-			"[%s:%s:b]",
-			ui.footerNumberColor,
-			ui.footerBackgroundColor,
-		)
-		footerTextColor = fmt.Sprintf(
-			"[%s:%s:-]",
-			ui.footerTextColor,
-			ui.footerBackgroundColor,
-		)
-	} else {
-		footerNumberColor = "[black:white:b]"
-		footerTextColor = blackOnWhite
-	}
+	footerNumberColor, footerTextColor := ui.footerColors()
 
 	ui.footerLabel.SetText(
 		" Total usage: " +
@@ -331,6 +301,14 @@ func (ui *UI) showDevices() {
 			}
 		}
 	}
+}
+
+func (ui *UI) footerColors() (number, text string) {
+	if !ui.UseColors {
+		return "[black:white:b]", blackOnWhite
+	}
+	return fmt.Sprintf("[%s:%s:b]", ui.footerNumberColor, ui.footerBackgroundColor),
+		fmt.Sprintf("[%s:%s:-]", ui.footerTextColor, ui.footerBackgroundColor)
 }
 
 func (ui *UI) showErr(msg string, err error) {

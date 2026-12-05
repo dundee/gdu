@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"path/filepath"
 	"strconv"
 	"time"
@@ -125,6 +124,8 @@ func exportedDir(dir fs.Item) *analyze.Dir {
 
 // exportedFile copies the attributes of a file the export can emit, reading
 // them through the fs.Item interface for the same reason as exportedDir.
+// SharedUsage is outside fs.Item and is copied only from *analyze.File
+// (scans and BadgerDB; SQLite does not retain it).
 func exportedFile(file, parent fs.Item) *analyze.File {
 	copied := &analyze.File{
 		Name:   file.GetName(),
@@ -134,6 +135,9 @@ func exportedFile(file, parent fs.Item) *analyze.File {
 		Mtime:  file.GetMtime(),
 		Mli:    file.GetMultiLinkedInode(),
 		Parent: parent,
+	}
+	if measured, ok := file.(*analyze.File); ok {
+		copied.SharedUsage = measured.SharedUsage
 	}
 	if symlink, ok := file.(fs.SymlinkItem); ok {
 		copied.Symlink = symlink.GetSymlinkTarget()
@@ -292,52 +296,6 @@ func (ui *UI) formatSize(size int64) string {
 	if formatted, ok := ui.FormatBlockSize(size); ok {
 		return ui.orange.Sprint(formatted)
 	}
-	if ui.UseSIPrefix {
-		return ui.formatWithDecPrefix(size)
-	}
-	return ui.formatWithBinPrefix(size)
-}
-
-func (ui *UI) formatWithBinPrefix(size int64) string {
-	fsize := float64(size)
-	asize := math.Abs(fsize)
-
-	switch {
-	case asize >= common.Ei:
-		return ui.orange.Sprintf("%.1f", fsize/common.Ei) + " EiB"
-	case asize >= common.Pi:
-		return ui.orange.Sprintf("%.1f", fsize/common.Pi) + " PiB"
-	case asize >= common.Ti:
-		return ui.orange.Sprintf("%.1f", fsize/common.Ti) + " TiB"
-	case asize >= common.Gi:
-		return ui.orange.Sprintf("%.1f", fsize/common.Gi) + " GiB"
-	case asize >= common.Mi:
-		return ui.orange.Sprintf("%.1f", fsize/common.Mi) + " MiB"
-	case asize >= common.Ki:
-		return ui.orange.Sprintf("%.1f", fsize/common.Ki) + " KiB"
-	default:
-		return ui.orange.Sprintf("%d", size) + " B"
-	}
-}
-
-func (ui *UI) formatWithDecPrefix(size int64) string {
-	fsize := float64(size)
-	asize := math.Abs(fsize)
-
-	switch {
-	case asize >= common.E:
-		return ui.orange.Sprintf("%.1f", fsize/common.E) + " EB"
-	case asize >= common.P:
-		return ui.orange.Sprintf("%.1f", fsize/common.P) + " PB"
-	case asize >= common.T:
-		return ui.orange.Sprintf("%.1f", fsize/common.T) + " TB"
-	case asize >= common.G:
-		return ui.orange.Sprintf("%.1f", fsize/common.G) + " GB"
-	case asize >= common.M:
-		return ui.orange.Sprintf("%.1f", fsize/common.M) + " MB"
-	case asize >= common.K:
-		return ui.orange.Sprintf("%.1f", fsize/common.K) + " kB"
-	default:
-		return ui.orange.Sprintf("%d", size) + " B"
-	}
+	val, unit := common.SplitSize(size, ui.UseSIPrefix)
+	return ui.orange.Sprint(val) + unit
 }
