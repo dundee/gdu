@@ -50,31 +50,9 @@ type resolveOptions struct {
 // usage are decided in one place.
 func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (fileEntry, bool, error) {
 	name := d.Name()
-	if s.opts.IgnoreFile != nil && s.opts.IgnoreFile(name) {
-		return fileEntry{}, false, nil
-	}
-	path := filepath.Join(dirPath, name)
-
-	info, err := d.Info()
-	if err != nil {
+	path, info, ok, err := s.resolveEntryInfo(dirPath, name, d)
+	if err != nil || !ok {
 		return fileEntry{}, false, err
-	}
-	if s.opts.FollowSymlinks && info.Mode()&os.ModeSymlink != 0 {
-		target, err := followSymlink(path, s.opts.AnnexedSize)
-		if err != nil {
-			return fileEntry{}, false, err
-		}
-		if target != nil {
-			info = target
-		}
-	}
-
-	// after following, so the filter judges the file whose size is counted
-	if s.opts.TimeFilter != nil && !s.opts.TimeFilter(info.ModTime()) {
-		return fileEntry{}, false, nil
-	}
-	if s.opts.MinSize > 0 && info.Size() < s.opts.MinSize {
-		return fileEntry{}, false, nil
 	}
 
 	entry := fileEntry{
@@ -102,6 +80,53 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 	}
 	entry.usage, entry.shared = s.measureSharedUsage(path, info, entry.usage)
 	return entry, true, nil
+}
+
+// resolveEntryInfo stats d in dirPath (following symlinks when configured) and
+// applies file filters. When no file filtering is configured, it skips the
+// per-filter checks after a single cached check.
+func (s *scan) resolveEntryInfo(
+	dirPath, name string, d os.DirEntry,
+) (
+	path string, info os.FileInfo, shouldBeIncluded bool, err error,
+) {
+	if !s.filteringFiles() {
+		path, info, err = s.statEntry(dirPath, name, d)
+		return path, info, err == nil, err
+	}
+	if s.opts.IgnoreFile != nil && s.opts.IgnoreFile(name) {
+		return "", nil, false, nil
+	}
+	path, info, err = s.statEntry(dirPath, name, d)
+	if err != nil {
+		return "", nil, false, err
+	}
+	// after following, so the filter judges the file whose size is counted
+	if s.opts.TimeFilter != nil && !s.opts.TimeFilter(info.ModTime()) {
+		return "", nil, false, nil
+	}
+	if s.opts.MinSize > 0 && info.Size() < s.opts.MinSize {
+		return "", nil, false, nil
+	}
+	return path, info, true, nil
+}
+
+func (s *scan) statEntry(dirPath, name string, d os.DirEntry) (path string, info os.FileInfo, err error) {
+	path = filepath.Join(dirPath, name)
+	info, err = d.Info()
+	if err != nil {
+		return "", nil, err
+	}
+	if s.opts.FollowSymlinks && info.Mode()&os.ModeSymlink != 0 {
+		target, err := followSymlink(path, s.opts.AnnexedSize)
+		if err != nil {
+			return "", nil, err
+		}
+		if target != nil {
+			info = target
+		}
+	}
+	return path, info, nil
 }
 
 // item returns the entry as an item of the in-memory tree, in parent.
