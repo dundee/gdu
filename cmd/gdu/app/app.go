@@ -370,6 +370,30 @@ func (a *App) createUI(front frontend, analyzer analyze.Analyzer, s *config.Sett
 	return tui.CreateUI(a.TermApp, a.Screen, os.Stdout, analyzer, s), nil
 }
 
+func readInputAnalysis(ui UI, path string) error {
+	var input io.Reader = os.Stdin
+	if path != "-" {
+		file, err := os.Open(path)
+		if err != nil {
+			return fmt.Errorf("opening input file: %w", err)
+		}
+		if termUI, ok := ui.(*tui.UI); ok {
+			termUI.ReadAnalysisFile(file)
+			return nil
+		}
+		defer func() {
+			if closeErr := file.Close(); closeErr != nil {
+				slog.Warn("closing input file", "path", file.Name(), "err", closeErr)
+			}
+		}()
+		input = file
+	}
+	if err := ui.ReadAnalysis(input); err != nil {
+		return fmt.Errorf("reading analysis: %w", err)
+	}
+	return nil
+}
+
 func (a *App) runAction(ui UI, paths []string) error {
 	if a.Flags.Profiling {
 		// a mux of its own, rather than the process's http.DefaultServeMux
@@ -390,20 +414,7 @@ func (a *App) runAction(ui UI, paths []string) error {
 			return fmt.Errorf("loading mount points: %w", err)
 		}
 	case a.Flags.InputFile != "":
-		var input io.Reader
-		var err error
-		if a.Flags.InputFile == "-" {
-			input = os.Stdin
-		} else {
-			input, err = os.OpenFile(a.Flags.InputFile, os.O_RDONLY, 0o600)
-			if err != nil {
-				return fmt.Errorf("opening input file: %w", err)
-			}
-		}
-
-		if err := ui.ReadAnalysis(input); err != nil {
-			return fmt.Errorf("reading analysis: %w", err)
-		}
+		return readInputAnalysis(ui, a.Flags.InputFile)
 	case a.Flags.ReadFromStorage:
 		// a database holds a single scanned root, see checkMultiPathSupport;
 		// the path is not checked, the analysis is readable even when the
