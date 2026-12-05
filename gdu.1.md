@@ -67,6 +67,8 @@ To scan a directory named completion, specify **./completion**.
 
 **\--min-age** Include files with mtime at least DURATION old (e.g., 30d, 1w)
 
+**\--min-size** Ignore files smaller than this size in bytes and directories without matches. Directories that could not be read in full are kept.
+
 **\--since** Include files with mtime >= WHEN. WHEN accepts RFC3339 timestamp (e.g., 2025-08-11T01:00:00-07:00) or date only YYYY-MM-DD (calendar-day compare; includes the whole day)
 
 **\--until** Include files with mtime <= WHEN. WHEN accepts RFC3339 timestamp or date only YYYY-MM-DD

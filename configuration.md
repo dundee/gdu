@@ -113,6 +113,10 @@ still apply.
 
 Ignore hidden directories (beginning with dot)
 
+#### `min-size`
+
+Ignore files whose apparent size is smaller than this number of bytes, and the directories left without any file. A directory that could not be read in full is kept, as what it holds is not known. 0, the default, ignores no file.
+
 #### `no-delete`
 
 Do not allow deletions
