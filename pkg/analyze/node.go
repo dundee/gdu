@@ -68,12 +68,33 @@ func ReplaceEntry(dir, old, entry fs.Item) error {
 		return fmt.Errorf("replacing %s: %w", old.GetPath(), ErrNotChangeable)
 	}
 	child.SetParent(dir)
-	d.RemoveFile(old)
-	d.AddFile(entry)
-	if holder, ok := dir.(statsHolder); ok {
-		adjustChain(holder, entry.GetItemCount(), entry.GetSize(), entry.GetUsage())
+	// Keep the entry where it was. Removing it and appending the replacement
+	// makes the replacement the last child, and the next totals then charge
+	// a hard link to whichever sibling is now first.
+	switch holder := dir.(type) {
+	case *StoredDir:
+		replaceEntry(holder, &holder.Files, old, entry)
+	case *Dir:
+		replaceEntry(holder, &holder.Files, old, entry)
+	default:
+		d.RemoveFile(old)
+		d.AddFile(entry)
+		if h, ok := dir.(statsHolder); ok {
+			adjustChain(h, entry.GetItemCount(), entry.GetSize(), entry.GetUsage())
+		}
 	}
 	return nil
+}
+
+// replaceEntry puts entry where old was and counts it instead of old.
+func replaceEntry(dir statsHolder, files *fs.Files, old, entry fs.Item) {
+	if i, ok := files.IndexOf(old); ok {
+		(*files)[i] = entry
+	} else {
+		*files = append(*files, entry)
+	}
+	removeFromTotals(dir, old)
+	adjustChain(dir, entry.GetItemCount(), entry.GetSize(), entry.GetUsage())
 }
 
 // totalsOf returns the totals of item, an entry of a tree being totalled.
