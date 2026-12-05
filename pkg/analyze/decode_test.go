@@ -340,7 +340,7 @@ func TestReadAnalysisBooleanFileFlags(t *testing.T) {
 		})
 	}
 }
-  
+
 func TestReadAnalysisFalseBooleanFlagsIgnored(t *testing.T) {
 	buff := bytes.NewBufferString(`
 		[1,2,{"progname":"gdu","progver":"development","timestamp":1626806293},
