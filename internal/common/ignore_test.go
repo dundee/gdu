@@ -524,3 +524,18 @@ func TestIgnoreOtherDevices(t *testing.T) {
 	assert.True(t, ignored("other", "/other"))
 	assert.True(t, ignored("user", "/user"))
 }
+
+func BenchmarkCreateFileTypeFilter(b *testing.B) {
+	ui := newTestUI()
+	ui.SetIgnoreTypes([]string{".PNG", ".JPG", ".GIF", ".WEBP", ".MP4", ".MOV", ".ZIP", ".TAR", ".LOG", ".TMP"})
+	filter := ui.CreateFileTypeFilter()
+	names := []string{"main.go", "README.md", "config.yaml", "data.json", "archive.tar.gz"}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if filter(names[i%len(names)]) {
+			b.Fatal("unexpected ignore")
+		}
+	}
+}
