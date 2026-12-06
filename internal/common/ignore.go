@@ -203,24 +203,46 @@ func normalizeTypeSet(types []string) map[string]struct{} {
 	return set
 }
 
+// typeIgnoreFilter returns a filter that leaves out files having one of
+// types as their extension. A file without an extension is kept.
+func typeIgnoreFilter(types []string) analyze.ShouldFileBeIgnored {
+	ignored := normalizeTypeSet(types)
+	return func(name string) bool {
+		ext, ok := fileExtension(name)
+		if !ok {
+			return false
+		}
+		if _, matched := ignored[ext]; matched {
+			slog.Info("file ignored by type", "name", name)
+			return true
+		}
+		return false
+	}
+}
+
+// typeIncludeFilter returns a filter that leaves out files not having one of
+// types as their extension. A file without an extension is left out.
+func typeIncludeFilter(types []string) analyze.ShouldFileBeIgnored {
+	allowed := normalizeTypeSet(types)
+	return func(name string) bool {
+		ext, ok := fileExtension(name)
+		if !ok {
+			return true
+		}
+		if _, matched := allowed[ext]; matched {
+			return false
+		}
+		slog.Info("file excluded by type filter", "name", name)
+		return true
+	}
+}
+
 // ShouldFileBeIgnoredByType returns true if file should be ignored based on its extension
 func (ui *UI) ShouldFileBeIgnoredByType(name string) bool {
 	if len(ui.IgnoreTypes) == 0 {
 		return false
 	}
-
-	ext, ok := fileExtension(name)
-	if !ok {
-		return false // No extension, don't ignore
-	}
-
-	for _, ignoreType := range ui.IgnoreTypes {
-		if strings.EqualFold(ext, strings.TrimPrefix(ignoreType, ".")) {
-			slog.Info("file ignored by type", "name", name)
-			return true
-		}
-	}
-	return false
+	return typeIgnoreFilter(ui.IgnoreTypes)(name)
 }
 
 // ShouldFileBeIncludedByType returns true if file should be included based on its extension
@@ -228,20 +250,7 @@ func (ui *UI) ShouldFileBeIncludedByType(name string) bool {
 	if len(ui.IncludeTypes) == 0 {
 		return true // No include filter, include all
 	}
-
-	ext, ok := fileExtension(name)
-	if !ok {
-		return false // No extension, don't include if we have include filter
-	}
-
-	for _, includeType := range ui.IncludeTypes {
-		if strings.EqualFold(ext, strings.TrimPrefix(includeType, ".")) {
-			return true
-		}
-	}
-
-	slog.Info("file excluded by type filter", "name", name)
-	return false
+	return !typeIncludeFilter(ui.IncludeTypes)(name)
 }
 
 // CreateIgnoreFunc returns function for detecting if dir should be ignored
@@ -289,34 +298,12 @@ func (ui *UI) createPathIgnoreFunc() analyze.ShouldDirBeIgnored {
 func (ui *UI) CreateFileTypeFilter() analyze.ShouldFileBeIgnored {
 	// If we have include types, use whitelist mode
 	if len(ui.IncludeTypes) > 0 {
-		allowed := normalizeTypeSet(ui.IncludeTypes)
-		return func(name string) bool {
-			ext, ok := fileExtension(name)
-			if !ok {
-				return true
-			}
-			if _, matched := allowed[ext]; matched {
-				return false
-			}
-			slog.Info("file excluded by type filter", "name", name)
-			return true
-		}
+		return typeIncludeFilter(ui.IncludeTypes)
 	}
 
 	// If we have ignore types, use blacklist mode
 	if len(ui.IgnoreTypes) > 0 {
-		ignored := normalizeTypeSet(ui.IgnoreTypes)
-		return func(name string) bool {
-			ext, ok := fileExtension(name)
-			if !ok {
-				return false
-			}
-			if _, matched := ignored[ext]; matched {
-				slog.Info("file ignored by type", "name", name)
-				return true
-			}
-			return false
-		}
+		return typeIgnoreFilter(ui.IgnoreTypes)
 	}
 
 	// No type filtering - return nil to indicate no filtering is needed
