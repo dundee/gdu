@@ -532,10 +532,11 @@ func BenchmarkCreateFileTypeFilter(b *testing.B) {
 	names := []string{"main.go", "README.md", "config.yaml", "data.json", "archive.tar.gz"}
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	i := 0
+	for b.Loop() {
 		if filter(names[i%len(names)]) {
 			b.Fatal("unexpected ignore")
 		}
+		i++
 	}
 }
