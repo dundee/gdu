@@ -50,7 +50,7 @@ type resolveOptions struct {
 // usage are decided in one place.
 func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (fileEntry, bool, error) {
 	name := d.Name()
-	if s.opts.IgnoreFile != nil && s.opts.IgnoreFile(name) {
+	if s.filtering && s.ignoresName(name) {
 		return fileEntry{}, false, nil
 	}
 
@@ -70,10 +70,7 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 	}
 
 	// after following, so the filter judges the file whose size is counted
-	if s.opts.TimeFilter != nil && !s.opts.TimeFilter(info.ModTime()) {
-		return fileEntry{}, false, nil
-	}
-	if s.opts.MinSize > 0 && info.Size() < s.opts.MinSize {
+	if s.filtering && s.excludesInfo(info) {
 		return fileEntry{}, false, nil
 	}
 
@@ -122,6 +119,22 @@ func joinOnce(path *string, dirPath, name string) string {
 		*path = filepath.Join(dirPath, name)
 	}
 	return *path
+}
+
+// ignoresName reports whether the IgnoreFile filter leaves out the file named
+// name. It is checked only when the scan filters files (see scan.filtering).
+func (s *scan) ignoresName(name string) bool {
+	return s.opts.IgnoreFile != nil && s.opts.IgnoreFile(name)
+}
+
+// excludesInfo reports whether the mtime or apparent size filter leaves out
+// the file described by info. It is checked only when the scan filters files
+// (see scan.filtering).
+func (s *scan) excludesInfo(info os.FileInfo) bool {
+	if s.opts.TimeFilter != nil && !s.opts.TimeFilter(info.ModTime()) {
+		return true
+	}
+	return s.opts.MinSize > 0 && info.Size() < s.opts.MinSize
 }
 
 // item returns the entry as an item of the in-memory tree, in parent.
