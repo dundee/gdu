@@ -38,6 +38,9 @@ type scan struct {
 	// ctx stops the scan when cancelled
 	ctx  context.Context
 	opts Options
+	// filtering is opts.FilteringFiles(), which resolveFile checks for every
+	// file before trying each filter
+	filtering bool
 	// extents is nil unless exclusive size is on
 	extents *extentMeter
 	// links counts hard-linked files once, for the analyzers that total as
@@ -53,7 +56,7 @@ func (a *BaseAnalyzer) begin(ctx context.Context, opts Options) *scan {
 	a.progressCurrentItemName.Store("")
 	a.preview.Store(nil)
 
-	s := &scan{ctx: ctx, opts: opts}
+	s := &scan{ctx: ctx, opts: opts, filtering: opts.FilteringFiles()}
 	if s.opts.IgnoreDir == nil {
 		s.opts.IgnoreDir = func(string, string) bool { return false }
 	}
@@ -85,7 +88,7 @@ func (s *scan) shouldSkipDir(name, path string) bool {
 // that total as they scan need for the empty-directory rule (see
 // resolveDirStats). A nil filter means no filtering.
 func (s *scan) filteringFiles() bool {
-	return s.opts.FilteringFiles()
+	return s.filtering
 }
 
 // measureSharedUsage returns the disk usage to record for a file and the

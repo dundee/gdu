@@ -51,6 +51,10 @@ func getCompressedFileSize(path string) (int64, error) {
 	return int64(high)<<32 | int64(uint32(low)), nil
 }
 
+func fileStatsNeedsPath(info os.FileInfo) bool {
+	return info.Mode()&os.ModeSymlink == 0 && isCompressedOrSparseFile(info)
+}
+
 // fileStats returns the disk usage of the file described by info. Hard links
 // are not identified on Windows.
 func fileStats(info os.FileInfo, path string) (usage int64, link inodeKey) {

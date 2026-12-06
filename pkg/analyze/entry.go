@@ -50,17 +50,17 @@ type resolveOptions struct {
 // usage are decided in one place.
 func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (fileEntry, bool, error) {
 	name := d.Name()
-	if s.opts.IgnoreFile != nil && s.opts.IgnoreFile(name) {
+	if s.filtering && s.ignoresName(name) {
 		return fileEntry{}, false, nil
 	}
-	path := filepath.Join(dirPath, name)
 
 	info, err := d.Info()
 	if err != nil {
 		return fileEntry{}, false, err
 	}
+	var path string
 	if s.opts.FollowSymlinks && info.Mode()&os.ModeSymlink != 0 {
-		target, err := followSymlink(path, s.opts.AnnexedSize)
+		target, err := followSymlink(joinOnce(&path, dirPath, name), s.opts.AnnexedSize)
 		if err != nil {
 			return fileEntry{}, false, err
 		}
@@ -70,29 +70,35 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 	}
 
 	// after following, so the filter judges the file whose size is counted
-	if s.opts.TimeFilter != nil && !s.opts.TimeFilter(info.ModTime()) {
+	if s.filtering && s.excludesInfo(info) {
 		return fileEntry{}, false, nil
 	}
-	if s.opts.MinSize > 0 && info.Size() < s.opts.MinSize {
-		return fileEntry{}, false, nil
+
+	var symlink string
+	if d.Type()&os.ModeSymlink != 0 {
+		symlink = readSymlinkTarget(d.Type(), joinOnce(&path, dirPath, name))
 	}
 
 	entry := fileEntry{
 		name:    name,
 		info:    info,
 		flag:    getFlag(info),
-		symlink: readSymlinkTarget(d.Type(), path),
+		symlink: symlink,
 	}
 
 	// Only a regular file is opened as an archive: opening a FIFO would block
 	// the scan, and a symlink to an archive would count the archive twice.
-	if opts.browseArchives && s.opts.ArchiveBrowsing && info.Mode().IsRegular() {
-		if entry.archive = openArchive(s.ctx, path, name, info); entry.archive != nil {
+	if opts.browseArchives && s.opts.ArchiveBrowsing && info.Mode().IsRegular() && (isZipFile(name) || isTarFile(name)) {
+		if entry.archive = openArchive(s.ctx, joinOnce(&path, dirPath, name), name, info); entry.archive != nil {
 			return entry, true, nil
 		}
 	}
 
-	entry.usage, entry.link = fileStats(info, path)
+	var statsPath string
+	if fileStatsNeedsPath(info) {
+		statsPath = joinOnce(&path, dirPath, name)
+	}
+	entry.usage, entry.link = fileStats(info, statsPath)
 	if entry.link != (inodeKey{}) {
 		entry.flag = 'H'
 		if opts.links != nil && !opts.links.claim(entry.link) {
@@ -100,8 +106,35 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 			return entry, true, nil
 		}
 	}
-	entry.usage, entry.shared = s.measureSharedUsage(path, info, entry.usage)
+	if s.extents != nil {
+		entry.usage, entry.shared = s.measureSharedUsage(joinOnce(&path, dirPath, name), info, entry.usage)
+	}
 	return entry, true, nil
+}
+
+// joinOnce returns the path of the entry named name in dirPath, joining it
+// into *path the first time, so that a file needing no path costs no join.
+func joinOnce(path *string, dirPath, name string) string {
+	if *path == "" {
+		*path = filepath.Join(dirPath, name)
+	}
+	return *path
+}
+
+// ignoresName reports whether the IgnoreFile filter leaves out the file named
+// name. It is checked only when the scan filters files (see scan.filtering).
+func (s *scan) ignoresName(name string) bool {
+	return s.opts.IgnoreFile != nil && s.opts.IgnoreFile(name)
+}
+
+// excludesInfo reports whether the mtime or apparent size filter leaves out
+// the file described by info. It is checked only when the scan filters files
+// (see scan.filtering).
+func (s *scan) excludesInfo(info os.FileInfo) bool {
+	if s.opts.TimeFilter != nil && !s.opts.TimeFilter(info.ModTime()) {
+		return true
+	}
+	return s.opts.MinSize > 0 && info.Size() < s.opts.MinSize
 }
 
 // item returns the entry as an item of the in-memory tree, in parent.
