@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -24,12 +25,24 @@ import (
 func ReadAnalysis(input io.Reader) (dir *Dir, err error) {
 	var data any
 
-	raw, err := io.ReadAll(input)
-	if err != nil {
+	// The decoder reads straight from input: it buffers the whole value
+	// anyway, so reading input into memory first would hold the export twice.
+	// Numbers stay json.Number so that integers above 2^53, such as inode
+	// IDs, are not rounded through float64.
+	decoder := json.NewDecoder(input)
+	decoder.UseNumber()
+	if err := decoder.Decode(&data); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return nil, errors.New("unexpected end of JSON input")
+		}
 		return nil, err
 	}
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return nil, err
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		// a failure to read the rest of input is no data after the value
+		if _, syntax := errors.AsType[*json.SyntaxError](err); err != nil && !syntax {
+			return nil, err
+		}
+		return nil, errors.New("unexpected data after top level JSON value")
 	}
 
 	dataArray, ok := data.([]any)
@@ -75,8 +88,8 @@ func decodeDir(items []any, parent *Dir, byGdu bool) (dir *Dir, err error) {
 		}
 		return nil, err
 	}
-	if dev, ok := items[0].(map[string]any)["dev"].(float64); ok {
-		dir.Dev = uint64(dev)
+	if dev, ok := jsonUint(items[0].(map[string]any)["dev"]); ok {
+		dir.Dev = dev
 	} else if parent != nil {
 		dir.Dev = parent.Dev
 	}
@@ -97,16 +110,16 @@ func decodeDir(items []any, parent *Dir, byGdu bool) (dir *Dir, err error) {
 			}
 			file.Name = name
 
-			if asize, ok := item["asize"].(float64); ok {
+			if asize, ok := jsonFloat(item["asize"]); ok {
 				file.Size = int64(asize)
 			}
-			if dsize, ok := item["dsize"].(float64); ok {
+			if dsize, ok := jsonFloat(item["dsize"]); ok {
 				file.Usage = int64(dsize)
 			}
-			if shsize, ok := item["shsize"].(float64); ok {
+			if shsize, ok := jsonFloat(item["shsize"]); ok {
 				file.SharedUsage = int64(shsize)
 			}
-			if mtime, ok := item["mtime"].(float64); ok {
+			if mtime, ok := jsonFloat(item["mtime"]); ok {
 				file.Mtime = time.Unix(int64(mtime), 0)
 			}
 			if notreg, ok := item["notreg"].(bool); ok && notreg {
@@ -114,8 +127,8 @@ func decodeDir(items []any, parent *Dir, byGdu bool) (dir *Dir, err error) {
 			} else {
 				file.Flag = ' '
 			}
-			if mli, ok := item["ino"].(float64); ok {
-				file.Mli = uint64(mli)
+			if mli, ok := jsonUint(item["ino"]); ok {
+				file.Mli = mli
 			}
 			if hlnkc, ok := item["hlnkc"].(bool); ok && hlnkc {
 				file.Flag = 'H'
@@ -174,16 +187,16 @@ func parseDirectoryMetadata(item any, top, byGdu bool) (dir *Dir, stats exported
 	}
 
 	dir = &Dir{File: &File{Flag: ' '}}
-	if mtime, ok := dirMap["mtime"].(float64); ok {
+	if mtime, ok := jsonFloat(dirMap["mtime"]); ok {
 		dir.Mtime = time.Unix(int64(mtime), 0)
 	}
 	if readError, ok := dirMap["read_error"].(bool); ok && readError {
 		dir.Flag = '!'
 	}
-	asize, hasAsize := dirMap["asize"].(float64)
-	dsize, hasDsize := dirMap["dsize"].(float64)
-	totalSize, hasTotalSize := dirMap[totalSizeKey].(float64)
-	totalUsage, hasTotalUsage := dirMap[totalUsageKey].(float64)
+	asize, hasAsize := jsonFloat(dirMap["asize"])
+	dsize, hasDsize := jsonFloat(dirMap["dsize"])
+	totalSize, hasTotalSize := jsonFloat(dirMap[totalSizeKey])
+	totalUsage, hasTotalUsage := jsonFloat(dirMap[totalUsageKey])
 	if byGdu && !hasTotalSize && !hasTotalUsage {
 		// an older gdu wrote the totals as asize and dsize
 		totalSize, hasTotalSize = asize, hasAsize
@@ -200,7 +213,7 @@ func parseDirectoryMetadata(item any, top, byGdu bool) (dir *Dir, stats exported
 		dir.Usage = int64(totalUsage)
 		stats.hasUsage = true
 	}
-	if itemCount, ok := dirMap["items"].(float64); ok {
+	if itemCount, ok := jsonFloat(dirMap["items"]); ok {
 		dir.ItemCount = int64(itemCount)
 		stats.hasItemCount = true
 	}
@@ -222,6 +235,33 @@ func parseDirectoryMetadata(item any, top, byGdu bool) (dir *Dir, stats exported
 	}
 
 	return dir, stats, nil
+}
+
+// jsonFloat returns v as a float64 when it is a JSON number.
+func jsonFloat(v any) (float64, bool) {
+	n, ok := v.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	f, err := n.Float64()
+	return f, err == nil
+}
+
+// jsonUint returns v as a uint64 when it is a JSON number. Integers are read
+// exactly; other numbers (1e3, 1.0) go through float64.
+func jsonUint(v any) (uint64, bool) {
+	n, ok := v.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	if u, err := strconv.ParseUint(n.String(), 10, 64); err == nil {
+		return u, true
+	}
+	f, err := n.Float64()
+	if err != nil || f < 0 {
+		return 0, false
+	}
+	return uint64(f), true
 }
 
 func preserveTruncatedStats(dir *Dir, hasSize, hasUsage, hasItemCount bool) {
