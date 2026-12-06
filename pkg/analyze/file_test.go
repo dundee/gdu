@@ -352,3 +352,30 @@ func TestDisplayedItemCount(t *testing.T) {
 	assert.Equal(t, int64(0), fs.DisplayedItemCount(emptyDir))
 	assert.Equal(t, int64(3), fs.DisplayedItemCount(dirWithThree))
 }
+
+func BenchmarkUpdateStats(b *testing.B) {
+	const dirs = 100
+	const filesPerDir = 100
+	root := &Dir{File: &File{Name: "root"}, ItemCount: 1}
+	now := time.Unix(1_700_000_000, 0)
+	for range dirs {
+		sub := &Dir{File: &File{Name: "sub", Parent: root}, ItemCount: 1, Files: make(fs.Files, 0, filesPerDir)}
+		for j := range filesPerDir {
+			sub.Files = append(sub.Files, &File{
+				Name:   "file",
+				Size:   int64(j + 1),
+				Usage:  4096,
+				Mtime:  now,
+				Flag:   ' ',
+				Parent: sub,
+			})
+		}
+		root.Files = append(root.Files, sub)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		root.UpdateStats(false)
+	}
+}

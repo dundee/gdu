@@ -194,6 +194,24 @@ func aggregateDirEntries(
 	totals = dirTotals{itemCount: 1, entries: len(entries)}
 
 	for _, entry := range entries {
+		if f, ok := entry.(*File); ok {
+			size, usage := f.Size, f.Usage
+			if f.Mli != 0 && !links.Add(fs.InodeKey{Dev: dev, Ino: f.Mli}, f) {
+				size, usage = 0, 0
+			}
+			totals.size += size
+			totals.usage += usage
+			totals.itemCount++
+			totals.hasFiles = true
+			if f.Mtime.After(mtime) {
+				mtime = f.Mtime
+			}
+			if (f.Flag == '!' || f.Flag == '.') && flag != '!' {
+				flag = '.'
+			}
+			continue
+		}
+
 		count, size, usage := totalsOf(entry, links, filteringFiles)
 		if ino := entry.GetMultiLinkedInode(); ino != 0 && !entry.IsDir() &&
 			!links.Add(fs.InodeKey{Dev: dev, Ino: ino}, entry) {
