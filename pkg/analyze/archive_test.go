@@ -135,3 +135,37 @@ func TestArchiveEntriesStayInsideTheArchive(t *testing.T) {
 		})
 	}
 }
+
+func TestArchiveExtensionChecks(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		zip  bool
+		tar  bool
+	}{
+		{"a.zip", true, false},
+		{"A.ZIP", true, false},
+		{"app.Jar", true, false},
+		{"a.tar", false, true},
+		{"A.TAR.GZ", false, true},
+		{"a.tgz", false, true},
+		{"a.tar.bz2", false, true},
+		{"a.tbz2", false, true},
+		{"a.tar.xz", false, true},
+		{"a.TXZ", false, true},
+		{"README.MD", false, false},
+		{"tar", false, false},
+		{"zip", false, false},
+	} {
+		assert.Equal(t, tc.zip, isZipFile(tc.name), tc.name)
+		assert.Equal(t, tc.tar, isTarFile(tc.name), tc.name)
+	}
+}
+
+func BenchmarkArchiveExtensionChecks(b *testing.B) {
+	names := []string{"README.MD", "Config.YAML", "SourceFile.Go", "Image.PNG", "archive.tar.gz"}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		name := names[i%len(names)]
+		_ = isZipFile(name) || isTarFile(name)
+	}
+}

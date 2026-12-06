@@ -67,3 +67,7 @@ func archiveEntryPath(name string) (path string, ok bool) {
 	}
 	return strings.Join(kept, "/"), true
 }
+
+func hasFoldSuffix(s, suffix string) bool {
+	return len(s) >= len(suffix) && strings.EqualFold(s[len(s)-len(suffix):], suffix)
+}
