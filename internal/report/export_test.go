@@ -598,3 +598,17 @@ func TestAnalyzePathsRejectsMultipleDirs(t *testing.T) {
 
 	assert.ErrorContains(t, err, "more than one directory is not supported")
 }
+
+func TestAnalyzePathRejectsFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "file.bin")
+	require.NoError(t, os.WriteFile(path, make([]byte, 10000), 0o600))
+
+	output := bytes.NewBuffer(nil)
+	reportOutput := bytes.NewBuffer(nil)
+	ui := CreateExportUI(output, reportOutput, analyze.CreateAnalyzer(), &config.Settings{})
+
+	err := ui.AnalyzePath(path, nil)
+
+	assert.ErrorContains(t, err, "exporting a file is not supported")
+	assert.Empty(t, reportOutput.String())
+}
