@@ -60,14 +60,13 @@ func (td *TarDir) GetPath() string {
 
 // isTarFile checks if a file is a tar archive (tar, tar.gz, tgz, tar.bz2, tbz2, tar.xz, txz)
 func isTarFile(filename string) bool {
-	lower := strings.ToLower(filename)
-	return strings.HasSuffix(lower, ".tar") ||
-		strings.HasSuffix(lower, ".tar.gz") ||
-		strings.HasSuffix(lower, ".tgz") ||
-		strings.HasSuffix(lower, ".tar.bz2") ||
-		strings.HasSuffix(lower, ".tbz2") ||
-		strings.HasSuffix(lower, ".tar.xz") ||
-		strings.HasSuffix(lower, ".txz")
+	return hasFoldSuffix(filename, ".tar") ||
+		hasFoldSuffix(filename, ".tar.gz") ||
+		hasFoldSuffix(filename, ".tgz") ||
+		hasFoldSuffix(filename, ".tar.bz2") ||
+		hasFoldSuffix(filename, ".tbz2") ||
+		hasFoldSuffix(filename, ".tar.xz") ||
+		hasFoldSuffix(filename, ".txz")
 }
 
 // multiCloser closes multiple io.Closer instances in sequence

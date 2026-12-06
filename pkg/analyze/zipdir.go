@@ -6,7 +6,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strings"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
 )
@@ -61,8 +60,7 @@ func clampSize(size uint64) int64 {
 
 // isZipFile checks if a file is a zip or jar file
 func isZipFile(filename string) bool {
-	ext := strings.ToLower(filepath.Ext(filename))
-	return ext == ".zip" || ext == ".jar"
+	return hasFoldSuffix(filename, ".zip") || hasFoldSuffix(filename, ".jar")
 }
 
 // processZipFile processes a zip file and returns a ZipDir representing its contents
