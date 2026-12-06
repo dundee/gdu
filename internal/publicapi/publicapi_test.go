@@ -3,14 +3,20 @@ package publicapi
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
+	"go/build"
 	"go/importer"
 	"go/token"
 	"go/types"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -43,7 +49,8 @@ func TestPublicAPIUsesNoInternalTypes(t *testing.T) {
 }
 
 func TestEveryPackageOutsideInternalIsListed(t *testing.T) {
-	out, err := exec.CommandContext(t.Context(), "go", "list", "github.com/dundee/gdu/v6/...").Output()
+	modPath, modDir := currentModule(t)
+	pkgs, err := nonInternalPackages(modPath, modDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,11 +58,175 @@ func TestEveryPackageOutsideInternalIsListed(t *testing.T) {
 	for _, path := range Packages {
 		listed[path] = true
 	}
-	for path := range strings.FieldsSeq(string(out)) {
-		if !strings.Contains(path, "/internal/") && !listed[path] {
+	for _, path := range pkgs {
+		if !listed[path] {
 			t.Errorf("%s can be imported by other modules: move it to internal/ or add it to Packages", path)
 		}
 	}
+}
+
+func TestNonInternalPackagesIgnoresTransientDirs(t *testing.T) {
+	root := t.TempDir()
+	mustWrite := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mustWrite("go.mod", "module example.com/mod\ngo 1.26.0\n")
+	mustWrite("pkg/a/a.go", "package a\n")
+	mustWrite("pkg/onlytest/a_test.go", "package onlytest_test\n")
+	mustWrite("pkg/ignored/a.go", "//go:build ignore\n\npackage ignored\n")
+	mustWrite("pkg/vendor/v.go", "package vendor\n")
+	mustWrite("internal/secret/s.go", "package secret\n")
+	mustWrite("pkg/internal/hidden/h.go", "package hidden\n")
+	mustWrite("testdata/td.go", "package testdata\n")
+	mustWrite(".hidden/h.go", "package hidden\n")
+	mustWrite("_under/u.go", "package under\n")
+	mustWrite("vendor/v/v.go", "package v\n")
+	mustWrite("submod/go.mod", "module example.com/sub\ngo 1.26.0\n")
+	mustWrite("submod/s/s.go", "package s\n")
+
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		testDir := filepath.Join(root, "pkg", "a", "test_dir")
+		nested := filepath.Join(testDir, "nested", "subnested")
+		for {
+			select {
+			case <-done:
+				return
+			default:
+				_ = os.MkdirAll(nested, 0o755)
+				_ = os.WriteFile(filepath.Join(nested, "file"), []byte("hello"), 0o600)
+				_ = os.RemoveAll(testDir)
+			}
+		}
+	}()
+
+	want := []string{
+		"example.com/mod/pkg/a",
+		"example.com/mod/pkg/onlytest",
+		"example.com/mod/pkg/vendor",
+	}
+	for range 50 {
+		got, err := nonInternalPackages("example.com/mod", root)
+		if err != nil {
+			close(done)
+			wg.Wait()
+			t.Fatalf("nonInternalPackages failed during concurrent dir churn: %v", err)
+		}
+		if !slices.Equal(got, want) {
+			close(done)
+			wg.Wait()
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	close(done)
+	wg.Wait()
+}
+
+func currentModule(t *testing.T) (string, string) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Path}}\t{{.Dir}}")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list -m: %v\n%s", err, stderr.String())
+	}
+	modPath, modDir, ok := strings.Cut(strings.TrimSpace(string(out)), "\t")
+	if !ok || modPath == "" || modDir == "" {
+		t.Fatalf("unexpected go list -m output: %q", out)
+	}
+	return modPath, modDir
+}
+
+// nonInternalPackages returns the import paths of all buildable packages in
+// the module outside any internal directory, tolerating transient directories
+// (such as test_dir fixtures) created and deleted by concurrent package tests.
+func nonInternalPackages(modPath, modDir string) ([]string, error) {
+	var pkgs []string
+	err := filepath.WalkDir(modDir, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			if errors.Is(walkErr, fs.ErrNotExist) {
+				return nil
+			}
+			return walkErr
+		}
+		if !d.IsDir() {
+			return nil
+		}
+		if shouldSkipDir(modDir, path, d.Name()) {
+			return filepath.SkipDir
+		}
+		ok, err := hasGoFiles(path)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if !ok {
+			return nil
+		}
+		var noGo *build.NoGoError
+		if _, err := build.Default.ImportDir(path, 0); err != nil {
+			if errors.As(err, &noGo) || errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if _, statErr := os.Stat(path); errors.Is(statErr, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		rel, err := filepath.Rel(modDir, path)
+		if err != nil {
+			return err
+		}
+		importPath := modPath
+		if rel != "." {
+			importPath += "/" + filepath.ToSlash(rel)
+		}
+		pkgs = append(pkgs, importPath)
+		return nil
+	})
+	return pkgs, err
+}
+
+func shouldSkipDir(modDir, path, name string) bool {
+	if path == modDir {
+		return false
+	}
+	if name == "internal" || name == "testdata" ||
+		strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+		return true
+	}
+	if name == "vendor" && filepath.Dir(path) == modDir {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(path, "go.mod"))
+	return err == nil
+}
+
+func hasGoFiles(dir string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".go") {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // A program scanning directories with pkg/analyze links neither the
