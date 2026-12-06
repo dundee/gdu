@@ -60,8 +60,7 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 	}
 	var path string
 	if s.opts.FollowSymlinks && info.Mode()&os.ModeSymlink != 0 {
-		path = filepath.Join(dirPath, name)
-		target, err := followSymlink(path, s.opts.AnnexedSize)
+		target, err := followSymlink(joinOnce(&path, dirPath, name), s.opts.AnnexedSize)
 		if err != nil {
 			return fileEntry{}, false, err
 		}
@@ -80,10 +79,7 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 
 	var symlink string
 	if d.Type()&os.ModeSymlink != 0 {
-		if path == "" {
-			path = filepath.Join(dirPath, name)
-		}
-		symlink = readSymlinkTarget(d.Type(), path)
+		symlink = readSymlinkTarget(d.Type(), joinOnce(&path, dirPath, name))
 	}
 
 	entry := fileEntry{
@@ -96,20 +92,14 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 	// Only a regular file is opened as an archive: opening a FIFO would block
 	// the scan, and a symlink to an archive would count the archive twice.
 	if opts.browseArchives && s.opts.ArchiveBrowsing && info.Mode().IsRegular() && (isZipFile(name) || isTarFile(name)) {
-		if path == "" {
-			path = filepath.Join(dirPath, name)
-		}
-		if entry.archive = openArchive(s.ctx, path, name, info); entry.archive != nil {
+		if entry.archive = openArchive(s.ctx, joinOnce(&path, dirPath, name), name, info); entry.archive != nil {
 			return entry, true, nil
 		}
 	}
 
 	var statsPath string
 	if fileStatsNeedsPath(info) {
-		if path == "" {
-			path = filepath.Join(dirPath, name)
-		}
-		statsPath = path
+		statsPath = joinOnce(&path, dirPath, name)
 	}
 	entry.usage, entry.link = fileStats(info, statsPath)
 	if entry.link != (inodeKey{}) {
@@ -120,12 +110,18 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 		}
 	}
 	if s.extents != nil {
-		if path == "" {
-			path = filepath.Join(dirPath, name)
-		}
-		entry.usage, entry.shared = s.measureSharedUsage(path, info, entry.usage)
+		entry.usage, entry.shared = s.measureSharedUsage(joinOnce(&path, dirPath, name), info, entry.usage)
 	}
 	return entry, true, nil
+}
+
+// joinOnce returns the path of the entry named name in dirPath, joining it
+// into *path the first time, so that a file needing no path costs no join.
+func joinOnce(path *string, dirPath, name string) string {
+	if *path == "" {
+		*path = filepath.Join(dirPath, name)
+	}
+	return *path
 }
 
 // item returns the entry as an item of the in-memory tree, in parent.
