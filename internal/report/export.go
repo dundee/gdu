@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -88,6 +89,12 @@ func (ui *UI) ReadFromStorage(path string) error {
 
 // AnalyzePath analyzes recursively disk usage in given path
 func (ui *UI) AnalyzePath(path string, _ fs.Item) error {
+	// The ncdu-compatible export format is topped by a directory. Scanning a
+	// file as one would export it as an unreadable directory with a wrong
+	// apparent size, so refuse it instead.
+	if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		return fmt.Errorf("exporting a file is not supported: %s", path)
+	}
 	dir := ui.session.Scan(context.Background(), []string{path}, ui.scanObserver())
 	return ui.exportDir(dir)
 }
