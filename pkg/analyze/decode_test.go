@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"slices"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -377,4 +379,17 @@ func TestReadAnalysisKeepsLargeInodeIDsDistinct(t *testing.T) {
 	dir.UpdateStats(false)
 	// a and b are different inodes; b and c are the same one, counted once
 	assert.Equal(t, int64(8192), dir.GetUsage())
+}
+
+func TestReadAnalysisRejectsDataAfterTopLevelValue(t *testing.T) {
+	_, err := ReadAnalysis(bytes.NewBufferString(`[1,2,{},[{"name":"/x"}]] x`))
+	assert.EqualError(t, err, "unexpected data after top level JSON value")
+}
+
+func TestReadAnalysisReturnsReadErrorAfterTopLevelValue(t *testing.T) {
+	readErr := errors.New("disk on fire")
+	input := io.MultiReader(bytes.NewBufferString(`[1,2,{},[{"name":"/x"}]]`), iotest.ErrReader(readErr))
+
+	_, err := ReadAnalysis(input)
+	assert.ErrorIs(t, err, readErr)
 }

@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,13 +25,11 @@ import (
 func ReadAnalysis(input io.Reader) (dir *Dir, err error) {
 	var data any
 
-	raw, err := io.ReadAll(input)
-	if err != nil {
-		return nil, err
-	}
+	// The decoder reads straight from input: it buffers the whole value
+	// anyway, so reading input into memory first would hold the export twice.
 	// Numbers stay json.Number so that integers above 2^53, such as inode
 	// IDs, are not rounded through float64.
-	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder := json.NewDecoder(input)
 	decoder.UseNumber()
 	if err := decoder.Decode(&data); err != nil {
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
@@ -40,7 +37,11 @@ func ReadAnalysis(input io.Reader) (dir *Dir, err error) {
 		}
 		return nil, err
 	}
-	if _, err := decoder.Token(); err != io.EOF {
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		// a failure to read the rest of input is no data after the value
+		if _, syntax := errors.AsType[*json.SyntaxError](err); err != nil && !syntax {
+			return nil, err
+		}
 		return nil, errors.New("unexpected data after top level JSON value")
 	}
 
