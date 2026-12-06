@@ -5,6 +5,7 @@ package analyze
 import (
 	"os"
 	"syscall"
+	"time"
 )
 
 const devBSize = 512
@@ -33,19 +34,13 @@ func dirOwnUsage(path string) int64 {
 	return stat.Blocks * devBSize
 }
 
-// dirInfoOwnUsage is dirOwnUsage for a directory that has already been stat'ed.
-func dirInfoOwnUsage(info os.FileInfo) int64 {
-	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
-		return stat.Blocks * devBSize
+// dirStats returns the mtime of the directory at path, the disk usage of the
+// blocks allocated to the directory itself, and its device.
+func dirStats(path string) (mtime time.Time, ownUsage int64, dev uint64) {
+	var stat syscall.Stat_t
+	if err := syscall.Stat(path, &stat); err != nil {
+		return mtime, 0, 0
 	}
-	return 0
-}
-
-// dirInfoDevice returns the device of a directory that has been stat'ed.
-func dirInfoDevice(info os.FileInfo) uint64 {
-	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
-		// Dev is int32 on some platforms
-		return uint64(stat.Dev)
-	}
-	return 0
+	// Dev is int32 on some platforms
+	return statMtime(&stat), stat.Blocks * devBSize, uint64(stat.Dev)
 }

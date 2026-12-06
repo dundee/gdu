@@ -71,13 +71,3 @@ func fileStats(info os.FileInfo, path string) (usage int64, link inodeKey) {
 func dirOwnUsage(string) int64 {
 	return 0
 }
-
-// dirInfoOwnUsage is dirOwnUsage for a directory that has already been stat'ed.
-func dirInfoOwnUsage(os.FileInfo) int64 {
-	return 0
-}
-
-// dirInfoDevice returns 0: hard links are not identified on Windows.
-func dirInfoDevice(os.FileInfo) uint64 {
-	return 0
-}

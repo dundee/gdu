@@ -65,7 +65,6 @@ type walker[D any] struct {
 // and all its subdirectories are done, by whichever goroutine finishes last.
 type walkNode[D any] struct {
 	dir    D
-	name   string
 	parent *walkNode[D]
 	// pending counts the directory's own entries, as one, and its
 	// subdirectories not closed yet
@@ -139,14 +138,21 @@ func (w *walker[D]) walkDir(node *walkNode[D], path string) {
 		}
 	}
 
-	children := make([]*walkNode[D], 0, len(subdirs))
+	type walkChild struct {
+		node *walkNode[D]
+		path string
+	}
+	children := make([]walkChild, 0, len(subdirs))
 	for _, name := range subdirs {
 		subPath := filepath.Join(path, name)
 		if w.scan.shouldSkipDir(name, subPath) {
 			continue
 		}
 		if sub, ok := w.sink.openDir(node.dir, subPath, false); ok {
-			children = append(children, &walkNode[D]{dir: sub, name: name, parent: node})
+			children = append(children, walkChild{
+				node: &walkNode[D]{dir: sub, parent: node},
+				path: subPath,
+			})
 		}
 	}
 	w.sink.entriesDone(node.dir)
@@ -157,7 +163,7 @@ func (w *walker[D]) walkDir(node *walkNode[D], path string) {
 
 	node.pending.Add(int64(len(children)))
 	for _, child := range children {
-		w.walkSubdir(child, filepath.Join(path, child.name))
+		w.walkSubdir(child.node, child.path)
 	}
 	w.done(node)
 }
@@ -195,16 +201,6 @@ func (w *walker[D]) done(node *walkNode[D]) {
 		}
 		node = node.parent
 	}
-}
-
-// dirStats returns the mtime of the directory at path, the disk usage of the
-// blocks allocated to the directory itself, and its device.
-func dirStats(path string) (mtime time.Time, ownUsage int64, dev uint64) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return mtime, 0, 0
-	}
-	return info.ModTime(), dirInfoOwnUsage(info), dirInfoDevice(info)
 }
 
 // runningTotals are the totals of a directory added up as a scan meets its
