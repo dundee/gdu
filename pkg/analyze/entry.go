@@ -53,13 +53,14 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 	if s.opts.IgnoreFile != nil && s.opts.IgnoreFile(name) {
 		return fileEntry{}, false, nil
 	}
-	path := filepath.Join(dirPath, name)
 
 	info, err := d.Info()
 	if err != nil {
 		return fileEntry{}, false, err
 	}
+	var path string
 	if s.opts.FollowSymlinks && info.Mode()&os.ModeSymlink != 0 {
+		path = filepath.Join(dirPath, name)
 		target, err := followSymlink(path, s.opts.AnnexedSize)
 		if err != nil {
 			return fileEntry{}, false, err
@@ -77,22 +78,40 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 		return fileEntry{}, false, nil
 	}
 
+	var symlink string
+	if d.Type()&os.ModeSymlink != 0 {
+		if path == "" {
+			path = filepath.Join(dirPath, name)
+		}
+		symlink = readSymlinkTarget(d.Type(), path)
+	}
+
 	entry := fileEntry{
 		name:    name,
 		info:    info,
 		flag:    getFlag(info),
-		symlink: readSymlinkTarget(d.Type(), path),
+		symlink: symlink,
 	}
 
 	// Only a regular file is opened as an archive: opening a FIFO would block
 	// the scan, and a symlink to an archive would count the archive twice.
-	if opts.browseArchives && s.opts.ArchiveBrowsing && info.Mode().IsRegular() {
+	if opts.browseArchives && s.opts.ArchiveBrowsing && info.Mode().IsRegular() && (isZipFile(name) || isTarFile(name)) {
+		if path == "" {
+			path = filepath.Join(dirPath, name)
+		}
 		if entry.archive = openArchive(s.ctx, path, name, info); entry.archive != nil {
 			return entry, true, nil
 		}
 	}
 
-	entry.usage, entry.link = fileStats(info, path)
+	var statsPath string
+	if fileStatsNeedsPath(info) {
+		if path == "" {
+			path = filepath.Join(dirPath, name)
+		}
+		statsPath = path
+	}
+	entry.usage, entry.link = fileStats(info, statsPath)
 	if entry.link != (inodeKey{}) {
 		entry.flag = 'H'
 		if opts.links != nil && !opts.links.claim(entry.link) {
@@ -100,7 +119,12 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 			return entry, true, nil
 		}
 	}
-	entry.usage, entry.shared = s.measureSharedUsage(path, info, entry.usage)
+	if s.extents != nil {
+		if path == "" {
+			path = filepath.Join(dirPath, name)
+		}
+		entry.usage, entry.shared = s.measureSharedUsage(path, info, entry.usage)
+	}
 	return entry, true, nil
 }
 

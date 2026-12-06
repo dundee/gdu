@@ -9,6 +9,10 @@ import (
 
 const devBSize = 512
 
+func fileStatsNeedsPath(os.FileInfo) bool {
+	return false
+}
+
 // fileStats returns the disk usage of the file described by info and, when
 // the file has several hard links, its identity.
 func fileStats(info os.FileInfo, _ string) (usage int64, link inodeKey) {
