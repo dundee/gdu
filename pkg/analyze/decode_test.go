@@ -357,3 +357,24 @@ func TestReadAnalysisFalseBooleanFlagsIgnored(t *testing.T) {
 	assert.Equal(t, '@', dir.Files[1].GetFlag())
 	assert.Equal(t, 'H', dir.Files[2].GetFlag())
 }
+
+func TestReadAnalysisKeepsLargeInodeIDsDistinct(t *testing.T) {
+	// 2^53+3 and 2^53+4 round to the same float64
+	input := bytes.NewBufferString(`
+		[1,2,{"progname":"gdu"},[
+		{"name":"/example","dev":1},
+		{"name":"a","asize":1,"dsize":4096,"ino":9007199254740995,"hlnkc":true},
+		{"name":"b","asize":1,"dsize":4096,"ino":9007199254740996,"hlnkc":true},
+		{"name":"c","asize":1,"dsize":4096,"ino":9007199254740996,"hlnkc":true}
+		]]
+	`)
+
+	dir, err := ReadAnalysis(input)
+	require.NoError(t, err)
+	assert.Equal(t, uint64(9007199254740995), dir.Files[0].GetMultiLinkedInode())
+	assert.Equal(t, uint64(9007199254740996), dir.Files[1].GetMultiLinkedInode())
+
+	dir.UpdateStats(false)
+	// a and b are different inodes; b and c are the same one, counted once
+	assert.Equal(t, int64(8192), dir.GetUsage())
+}
