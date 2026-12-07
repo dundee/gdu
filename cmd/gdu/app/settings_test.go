@@ -1,15 +1,16 @@
 package app
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"time"
 
 	"github.com/dundee/gdu/v6/internal/testdev"
 	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/device"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Flags which contradict each other are refused before anything is set up,
@@ -113,4 +114,77 @@ func (m mountsGetter) GetDevicesInfo() (device.Devices, error) { return nil, nil
 
 func (m mountsGetter) GetMounts() (device.Devices, error) {
 	return device.Devices{{Name: "/dev/x", MountPoint: m.mount}}, nil
+}
+
+func TestSettingsRejectInvalidTimeFilter(t *testing.T) {
+	a := &App{Flags: &Flags{Since: "not-a-date"}}
+
+	_, err := a.settings(nil)
+
+	assert.ErrorContains(t, err, "invalid time filter")
+}
+
+func TestSettingsResolveTimeFilter(t *testing.T) {
+	futureDate := time.Now().Add(48 * time.Hour).Format("2006-01-02")
+	a := &App{Flags: &Flags{Since: futureDate}}
+
+	s, err := a.settings(nil)
+
+	require.NoError(t, err)
+	if assert.NotNil(t, s.Scan.TimeFilter) {
+		assert.False(t, s.Scan.TimeFilter.IncludeByTimeFilter(time.Now(), s.Scan.TimeLocation))
+		assert.True(t, s.Scan.TimeFilter.IncludeByTimeFilter(time.Now().Add(72*time.Hour), s.Scan.TimeLocation))
+	}
+}
+
+func TestSettingsResolveMinSize(t *testing.T) {
+	a := &App{Flags: &Flags{MinSize: 1024}}
+
+	s, err := a.settings(nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(1024), s.Scan.MinSize)
+}
+
+func TestSettingsRejectNegativeMinSize(t *testing.T) {
+	a := &App{Flags: &Flags{MinSize: -1}}
+
+	err := a.validate(nil)
+
+	assert.ErrorContains(t, err, "--min-size must be non-negative")
+}
+
+func TestMinSizeInNonInteractiveAndExportModes(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "scan")
+	for path, size := range map[string]int{
+		"below":          2,
+		"boundary":       3,
+		"sub/included":   4,
+		"sub/also-below": 1,
+		"zsh/only-below": 1,
+	} {
+		fullPath := filepath.Join(root, path)
+		require.NoError(t, os.MkdirAll(filepath.Dir(fullPath), 0o755))
+		require.NoError(t, os.WriteFile(fullPath, make([]byte, size), 0o600))
+	}
+
+	stdout, err := runApp(&Flags{LogFile: "/dev/null", MinSize: 3, ShowItemCount: true, Depth: 3},
+		[]string{root}, false, testdev.DevicesInfoGetterMock{})
+	require.NoError(t, err)
+	assert.Contains(t, stdout, "boundary")
+	assert.Contains(t, stdout, "included")
+	assert.NotContains(t, stdout, "below")
+	assert.NotContains(t, stdout, "zsh")
+
+	report := filepath.Join(dir, "report.json")
+	_, err = runApp(&Flags{LogFile: "/dev/null", MinSize: 3, OutputFile: report},
+		[]string{root}, false, testdev.DevicesInfoGetterMock{})
+	require.NoError(t, err)
+	content, err := os.ReadFile(report)
+	require.NoError(t, err)
+	assert.Contains(t, string(content), `"name":"boundary"`)
+	assert.Contains(t, string(content), `"name":"included"`)
+	assert.NotContains(t, string(content), `"name":"below"`)
+	assert.NotContains(t, string(content), `"name":"zsh"`)
 }

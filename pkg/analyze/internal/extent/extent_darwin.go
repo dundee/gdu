@@ -1,6 +1,6 @@
 //go:build darwin
 
-package analyze
+package extent
 
 import (
 	"errors"
@@ -113,12 +113,12 @@ func privateSize(path string) (int64, error) {
 	return reply.private, nil
 }
 
-// extentMeter measures exclusive usage. Unlike on Linux it remembers no
+// Meter measures exclusive usage. Unlike on Linux it remembers no
 // filesystem as unsupported: a reply without the attribute is about that file,
 // and asking costs a getattrlist, not an open.
-type extentMeter struct{}
+type Meter struct{}
 
-// measure returns the disk usage of a file as its private size, and the rest
+// Measure returns the disk usage of a file as its private size, and the rest
 // of its usage as shared. usage is the st_blocks figure; it is returned
 // unchanged, with nothing shared, for anything that is not a regular file with
 // allocated blocks or whose private size cannot be read.
@@ -128,7 +128,7 @@ type extentMeter struct{}
 // other file shares it (measured on macOS 27 with an uncloned compressed file
 // whose clone reference count is 0, as is that of its clones), so it keeps its
 // usage too: its clones and snapshots are counted as its own.
-func (*extentMeter) measure(path string, info os.FileInfo, usage int64) (exclusive, shared int64) {
+func (*Meter) Measure(path string, info os.FileInfo, usage int64) (exclusive, shared int64) {
 	if !info.Mode().IsRegular() || usage == 0 {
 		// Nothing is allocated, so there is nothing that could be shared.
 		return usage, 0

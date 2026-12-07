@@ -6,6 +6,8 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
+
+	"github.com/dundee/gdu/v6/pkg/analyze/internal/extent"
 )
 
 // BaseAnalyzer provides what all analyzers have in common: the progress of
@@ -32,6 +34,17 @@ func (a *BaseAnalyzer) Init() {
 	a.progressCurrentItemName.Store("")
 }
 
+// sharedUsageMeter splits the disk usage of a file into the bytes it alone
+// owns and those it shares with other files, see extent.Meter.
+type sharedUsageMeter interface {
+	Measure(path string, info os.FileInfo, usage int64) (exclusive, shared int64)
+}
+
+// newSharedUsageMeter returns the meter of a scan with exclusive size on. It
+// is a variable so that tests can measure files the way a filesystem with
+// shared extents would.
+var newSharedUsageMeter = func() sharedUsageMeter { return &extent.Meter{} }
+
 // scan is one run of an analyzer: its options, and what it keeps while it
 // runs.
 type scan struct {
@@ -42,7 +55,7 @@ type scan struct {
 	// file before trying each filter
 	filtering bool
 	// extents is nil unless exclusive size is on
-	extents *extentMeter
+	extents sharedUsageMeter
 	// links counts hard-linked files once, for the analyzers that total as
 	// they scan
 	links linkTracker
@@ -61,7 +74,7 @@ func (a *BaseAnalyzer) begin(ctx context.Context, opts Options) *scan {
 		s.opts.IgnoreDir = func(string, string) bool { return false }
 	}
 	if opts.ExclusiveSize {
-		s.extents = &extentMeter{}
+		s.extents = newSharedUsageMeter()
 	}
 	return s
 }
@@ -99,7 +112,7 @@ func (s *scan) measureSharedUsage(path string, info os.FileInfo, usage int64) (e
 	if s.extents == nil {
 		return usage, 0
 	}
-	return s.extents.measure(path, info, usage)
+	return s.extents.Measure(path, info, usage)
 }
 
 // MeasureSharedUsage returns the bytes of the file at path not shared with
@@ -107,7 +120,7 @@ func (s *scan) measureSharedUsage(path string, info os.FileInfo, usage int64) (e
 // FIEMAP and getattrlist respectively). usage is its st_blocks based usage,
 // which is returned, with nothing shared, when the file cannot be measured.
 func MeasureSharedUsage(path string, info os.FileInfo, usage int64) (exclusive, shared int64) {
-	return (&extentMeter{}).measure(path, info, usage)
+	return (&extent.Meter{}).Measure(path, info, usage)
 }
 
 // setCurrentDir makes p the tree being built, so it can be previewed while
