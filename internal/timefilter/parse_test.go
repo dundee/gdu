@@ -162,6 +162,21 @@ func TestParseDuration(t *testing.T) {
 			expected: 365 * 24 * time.Hour,
 		},
 		{
+			name:     "largest whole-second duration",
+			input:    "106751d23h47m16s",
+			expected: 9223372036 * time.Second,
+		},
+		{
+			name:        "unit multiplication overflows",
+			input:       "293y",
+			expectError: true,
+		},
+		{
+			name:        "sum overflows",
+			input:       "106751d23h47m17s",
+			expectError: true,
+		},
+		{
 			name:     "combined hours and minutes",
 			input:    "2h30m",
 			expected: 2*time.Hour + 30*time.Minute,
@@ -209,7 +224,7 @@ func TestParseDuration(t *testing.T) {
 
 			if tt.expectError {
 				if err == nil {
-					t.Errorf("Expected error but got none")
+					t.Errorf("expected an error for %q, got duration %v", tt.input, result)
 				}
 				return
 			}
