@@ -515,33 +515,33 @@ Filesystem cache was cleared using `sync; echo 3 | sudo tee /proc/sys/vm/drop_ca
 
 | Command | Mean Wall Time [s] | Relative |
 |:---|---:|---:|:---|
-| `GOMAXPROCS=80 gdu -npc ~` | 2.857 ± 0.067 | 1.00 |
-| `diskus ~` | 2.937 ± 0.141 | 1.03 |
-| `gdu -npc ~` | 2.985 ± 0.021 | 1.04 |
-| `dua ~` | 3.474 ± 0.154 | 1.22 |
-| `dust -d0 ~` | 3.526 ± 0.029 | 1.23 |
-| `pdu ~` | 3.546 ± 0.242 | 1.24 |
-| `du -hs ~` | 13.204 ± 0.061 | 4.62 |
-| `duc index ~` | 13.571 ± 0.056 | 4.75 |
-| `ncdu -0 -o /dev/null ~` | 13.810 ± 0.065 | 4.83 |
-| `gdu -npc --db=tmp.badger ~` | 15.400 ± 4.300 | 5.39 |
-| `gdu -npc --db=tmp.db ~` | 18.917 ± 0.086 | 6.62 |
+| `GOMAXPROCS=80 gdu -npc ~` | 2.961 ± 0.124 | 1.00 |
+| `diskus ~` | 3.049 ± 0.027 | 1.03 |
+| `gdu -npc ~` | 3.263 ± 0.109 | 1.10 |
+| `gdu -npc --db=tmp.badger ~` | 3.344 ± 0.016 | 1.13 |
+| `pdu ~` | 3.529 ± 0.014 | 1.19 |
+| `gdu -npc --db=tmp.db ~` | 3.611 ± 0.118 | 1.22 |
+| `dust -d0 ~` | 3.655 ± 0.011 | 1.23 |
+| `dua ~` | 3.715 ± 0.211 | 1.25 |
+| `duc index ~` | 14.019 ± 0.349 | 4.73 |
+| `ncdu -0 -o /dev/null ~` | 14.110 ± 0.036 | 4.77 |
+| `du -hs ~` | 14.497 ± 3.179 | 4.90 |
 
 ### Warm cache
 
 | Command | Mean Wall Time [s] | Relative |
 |:---|---:|---:|:---|
-| `diskus ~` | 156.5 ± 3.3 | 1.00 |
-| `pdu ~` | 172.2 ± 2.6 | 1.10 |
-| `GOMAXPROCS=100 gdu -npc ~` | 265.3 ± 25.9 | 1.70 |
-| `gdu -npc ~` | 268.1 ± 20.8 | 1.71 |
-| `dust -d0 ~` | 349.4 ± 19.9 | 2.23 |
-| `dua ~` | 381.1 ± 16.7 | 2.44 |
-| `gdu -npc --db=tmp.db ~` | 5158.5 ± 19.7 | 32.96 |
-| `du -hs ~` | 732.7 ± 1.8 | 4.68 |
-| `duc index ~` | 835.9 ± 3.0 | 5.34 |
-| `gdu -npc --db=tmp.badger ~` | 11262.2 ± 3236.6 | 71.96 |
-| `ncdu -0 -o /dev/null ~` | 1331.6 ± 14.6 | 8.51 |
+| `diskus ~` | 182.5 ± 3.3 | 1.00 |
+| `pdu ~` | 193.8 ± 2.9 | 1.06 |
+| `gdu -npc ~` | 236.3 ± 12.7 | 1.29 |
+| `GOMAXPROCS=100 gdu -npc ~` | 301.6 ± 20.5 | 1.65 |
+| `dust -d0 ~` | 364.0 ± 8.9 | 1.99 |
+| `dua ~` | 440.2 ± 13.4 | 2.41 |
+| `gdu -npc --db=tmp.badger ~` | 723.3 ± 12.6 | 3.96 |
+| `du -hs ~` | 736.3 ± 2.4 | 4.03 |
+| `duc index ~` | 834.9 ± 3.5 | 4.57 |
+| `ncdu -0 -o /dev/null ~` | 1347.0 ± 4.2 | 7.38 |
+| `gdu -npc --db=tmp.db ~` | 1681.5 ± 11.5 | 9.21 |
 
 ## Alternatives
 
