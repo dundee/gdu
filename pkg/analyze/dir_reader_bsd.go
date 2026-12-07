@@ -1,19 +1,16 @@
-//go:build darwin || netbsd || freebsd || openbsd
+//go:build netbsd || freebsd || openbsd
 
 package analyze
 
-import (
-	"os"
-)
+// dirEntrySys is nothing: the entry is described by its name.
+type dirEntrySys struct{} //nolint:unused // see dirEntry.sys
 
-// list lists the entries of the directory, through os, which then owns the
-// descriptor.
+// list lists the entries of the directory.
 func (r *dirReader) list() ([]dirEntry, error) {
-	r.file = os.NewFile(uintptr(r.fd), r.path)
-	read, err := r.file.ReadDir(-1)
-	entries := make([]dirEntry, len(read))
-	for i, d := range read {
-		entries[i] = dirEntry{name: d.Name(), typ: d.Type()}
-	}
-	return entries, err
+	return r.listThroughOS()
+}
+
+// statEntry describes the entry e, which is not a directory.
+func (r *dirReader) statEntry(e *dirEntry) (entryInfo, error) {
+	return r.fstatEntry(e)
 }

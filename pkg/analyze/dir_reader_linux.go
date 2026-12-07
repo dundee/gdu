@@ -26,6 +26,14 @@ const (
 	direntName   = 19
 )
 
+// dirEntrySys is nothing: the entry is described by its name.
+type dirEntrySys struct{} //nolint:unused // see dirEntry.sys
+
+// statEntry describes the entry e, which is not a directory.
+func (r *dirReader) statEntry(e *dirEntry) (entryInfo, error) {
+	return r.fstatEntry(e)
+}
+
 // list lists the entries of the directory.
 func (r *dirReader) list() ([]dirEntry, error) {
 	bufp := direntBufs.Get().(*[]byte)
@@ -69,18 +77,14 @@ func (r *dirReader) parseDirents(buf []byte, entries []dirEntry) []dirEntry {
 			continue
 		}
 		e := dirEntry{name: string(name)}
-		if typ, known := direntMode(rec[direntType]); known {
-			e.typ = typ
-		} else {
-			// the filesystem does not tell types in directories: ask the
-			// entry, as os.ReadDir does, and leave out one removed meanwhile
-			var st unix.Stat_t
-			if err := r.lstat(e.name, &st); err == nil {
-				e.typ = modeOf(uint32(st.Mode)).Type()
-			} else if err == unix.ENOENT { //nolint:errorlint // a bare Errno
+		typ, known := direntMode(rec[direntType])
+		if !known {
+			var exists bool
+			if typ, exists = r.typeOf(e.name); !exists {
 				continue
 			}
 		}
+		e.typ = typ
 		entries = append(entries, e)
 	}
 	return entries

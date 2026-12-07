@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/dundee/gdu/v6/internal/testdir"
@@ -80,6 +81,9 @@ func TestAnalyzersMarkFilesystemErrors(t *testing.T) {
 	for _, factory := range factories {
 		t.Run(factory.name, func(t *testing.T) {
 			t.Run("disappeared file", func(t *testing.T) {
+				if runtime.GOOS == "darwin" {
+					t.Skip("macOS describes files as it lists them: one removed after its directory is listed is counted as it was")
+				}
 				root := t.TempDir()
 				filePath := filepath.Join(root, "removed-during-scan")
 				require.NoError(t, os.WriteFile(filePath, []byte("data"), 0o600))

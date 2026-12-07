@@ -19,9 +19,6 @@ type dirReader struct {
 	file *os.File
 }
 
-// dirEntrySys is nothing: the entry is described by its name.
-type dirEntrySys struct{} //nolint:unused // see dirEntry.sys
-
 // readDirectory reads the directory at path, see dirReader.
 func readDirectory(path string) (r dirReader, entries []dirEntry, stat dirStat, err error) {
 	r = dirReader{path: path, fd: -1}
@@ -45,8 +42,8 @@ func readDirectory(path string) (r dirReader, entries []dirEntry, stat dirStat, 
 	return r, entries, stat, err
 }
 
-// statEntry describes the entry e, which is not a directory.
-func (r *dirReader) statEntry(e *dirEntry) (entryInfo, error) {
+// fstatEntry describes the entry e, which is not a directory, with fstatat.
+func (r *dirReader) fstatEntry(e *dirEntry) (entryInfo, error) {
 	var st unix.Stat_t
 	if err := r.lstat(e.name, &st); err != nil {
 		return entryInfo{}, &os.PathError{Op: "lstat", Path: filepath.Join(r.path, e.name), Err: err}
@@ -62,6 +59,18 @@ func (r *dirReader) lstat(name string, st *unix.Stat_t) error {
 			return err
 		}
 	}
+}
+
+// typeOf returns the type bits of the entry named name, for a filesystem
+// that does not tell them when listing, as os.ReadDir asks the entry. It
+// reports false for an entry removed meanwhile, which is left out, and
+// returns no type bits for one it cannot describe.
+func (r *dirReader) typeOf(name string) (os.FileMode, bool) { //nolint:unused // the BSDs list through os, which asks itself
+	var st unix.Stat_t
+	if err := r.lstat(name, &st); err != nil {
+		return 0, err != unix.ENOENT //nolint:errorlint // a bare Errno
+	}
+	return modeOf(uint32(st.Mode)).Type(), true
 }
 
 // close closes the directory.

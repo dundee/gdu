@@ -124,9 +124,11 @@ func TestReadDirectoryUnreadable(t *testing.T) {
 	assert.NotZero(t, stat.dev)
 }
 
-// A file removed between listing its directory and describing it fails to be
-// described, with an error naming it, as DirEntry.Info does.
-func TestStatEntryOfRemovedFile(t *testing.T) {
+// A file removed between listing its directory and describing it with
+// fstatat fails to be described, with an error naming it, as DirEntry.Info
+// does. (A reader describing the files as it lists them describes them as
+// they were then.)
+func TestFstatEntryOfRemovedFile(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "gone"), nil, 0o644))
 	r, entries, _, err := readDirectory(dir)
@@ -134,7 +136,31 @@ func TestStatEntryOfRemovedFile(t *testing.T) {
 	defer r.close()
 	require.NoError(t, os.Remove(filepath.Join(dir, "gone")))
 
-	_, err = r.statEntry(&entries[0])
+	_, err = r.fstatEntry(&entries[0])
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	assert.Contains(t, err.Error(), filepath.Join(dir, "gone"))
+}
+
+// A directory that can be listed but not searched lists its entries, which
+// cannot be described, as with os.ReadDir and os.Lstat.
+func TestReadDirectoryListedButNotSearched(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root searches any directory")
+	}
+	dir := filepath.Join(t.TempDir(), "listed")
+	require.NoError(t, os.Mkdir(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "file"), nil, 0o644))
+	require.NoError(t, os.Chmod(dir, 0o644))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+
+	r, entries, _, err := readDirectory(dir)
+	require.NoError(t, err)
+	defer r.close()
+	require.Len(t, entries, 1)
+	assert.Equal(t, "file", entries[0].name)
+
+	_, err = r.statEntry(&entries[0])
+	_, osErr := os.Lstat(filepath.Join(dir, "file"))
+	require.Error(t, osErr)
+	assert.Equal(t, osErr.Error(), err.Error())
 }
