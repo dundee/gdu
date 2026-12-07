@@ -128,7 +128,8 @@ func (r *dirReader) listBulk() ([]dirEntry, error) {
 				// before when it cannot
 				return nil, errBulkUnsupported
 			}
-			return entries, &os.PathError{Op: "getattrlistbulk", Path: r.path, Err: err}
+			// named as os.ReadDir names a failed read on macOS
+			return entries, &os.PathError{Op: "readdir", Path: r.path, Err: err}
 		}
 		first = false
 		if count == 0 {
