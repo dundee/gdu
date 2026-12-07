@@ -143,17 +143,18 @@ func (e *fileEntry) item(parent fs.Item) fs.Item {
 		setParent(e.archive, parent)
 		return e.archive
 	}
-	return &File{
-		Name:        e.name,
-		Flag:        e.flag,
-		Size:        e.info.Size(),
-		Usage:       e.usage,
-		SharedUsage: e.shared,
-		Mtime:       e.info.ModTime(),
-		Mli:         e.link.ino,
-		Symlink:     e.symlink,
-		Parent:      parent,
+	file := &File{
+		Name:   e.name,
+		Flag:   e.flag,
+		Size:   e.info.Size(),
+		Usage:  e.usage,
+		Mli:    e.link.ino,
+		Parent: parent,
 	}
+	file.SetMtime(e.info.ModTime())
+	file.SetSharedUsage(e.shared)
+	file.SetSymlinkTarget(e.symlink)
+	return file
 }
 
 // openArchive returns the browsed content of the archive at path, a *ZipDir
@@ -189,7 +190,8 @@ func openArchive(ctx context.Context, path, name string, info os.FileInfo) fs.It
 func finishArchive(dir *Dir, path string, info os.FileInfo) {
 	archiveTotals(dir)
 	usage, _ := fileStats(info, path)
-	dir.Size, dir.Usage, dir.Mtime = info.Size(), usage, info.ModTime()
+	dir.Size, dir.Usage = info.Size(), usage
+	dir.SetMtime(info.ModTime())
 }
 
 // archiveTotals computes the totals of dir, a directory of a browsed archive,

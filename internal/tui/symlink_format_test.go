@@ -17,14 +17,15 @@ func newSymlinkTestFile() *analyze.File {
 			Usage: 100,
 		},
 	}
-	return &analyze.File{
-		Name:    "bin",
-		Parent:  dir,
-		Usage:   4,
-		Size:    7,
-		Flag:    '@',
-		Symlink: "usr/bin",
+	file := &analyze.File{
+		Name:   "bin",
+		Parent: dir,
+		Usage:  4,
+		Size:   7,
+		Flag:   '@',
 	}
+	file.SetSymlinkTarget("usr/bin")
+	return file
 }
 
 func TestFormatSymlinkRow(t *testing.T) {

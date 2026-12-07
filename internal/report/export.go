@@ -116,11 +116,10 @@ func (ui *UI) AnalyzePaths(paths []string) error {
 // *analyze.Dir. BasePath is not part of the interface and is rebuilt from
 // GetPath, so the top-level entry keeps its full path in the export.
 func exportedDir(dir fs.Item) *analyze.Dir {
-	return &analyze.Dir{
+	copied := &analyze.Dir{
 		File: &analyze.File{
 			Name:  dir.GetName(),
 			Flag:  dir.GetFlag(),
-			Mtime: dir.GetMtime(),
 			Size:  dir.GetSize(),
 			Usage: dir.GetUsage(),
 		},
@@ -128,6 +127,8 @@ func exportedDir(dir fs.Item) *analyze.Dir {
 		ItemCount: dir.GetItemCount(),
 		Dev:       analyze.Device(dir),
 	}
+	copied.SetMtime(dir.GetMtime())
+	return copied
 }
 
 // exportedFile copies the attributes of a file the export can emit, reading
@@ -140,15 +141,15 @@ func exportedFile(file, parent fs.Item) *analyze.File {
 		Flag:   file.GetFlag(),
 		Size:   file.GetSize(),
 		Usage:  file.GetUsage(),
-		Mtime:  file.GetMtime(),
 		Mli:    file.GetMultiLinkedInode(),
 		Parent: parent,
 	}
+	copied.SetMtime(file.GetMtime())
 	if measured, ok := file.(*analyze.File); ok {
-		copied.SharedUsage = measured.SharedUsage
+		copied.SetSharedUsage(measured.GetSharedUsage())
 	}
 	if symlink, ok := file.(fs.SymlinkItem); ok {
-		copied.Symlink = symlink.GetSymlinkTarget()
+		copied.SetSymlinkTarget(symlink.GetSymlinkTarget())
 	}
 	return copied
 }

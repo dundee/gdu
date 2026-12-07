@@ -186,7 +186,9 @@ func (ui *UI) AnalyzePath(path string, _ fs.Item) error {
 
 		file := analyze.CreateFileItem(path, info)
 		if options.ExclusiveSize {
-			file.Usage, file.SharedUsage = measureSharedUsage(path, info, file.Usage)
+			usage, shared := measureSharedUsage(path, info, file.Usage)
+			file.Usage = usage
+			file.SetSharedUsage(shared)
 		}
 		ui.printTotalItem(file)
 		return nil

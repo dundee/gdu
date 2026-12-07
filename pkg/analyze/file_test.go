@@ -142,26 +142,23 @@ func TestRemoveNotInDir(t *testing.T) {
 
 func TestUpdateStats(t *testing.T) {
 	dir := Dir{
-		File: &File{
-			Name:  "xxx",
-			Size:  1,
-			Mtime: time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC),
-		},
+		File: withMtime(&File{
+			Name: "xxx",
+			Size: 1,
+		}, time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC)),
 		ItemCount: 1,
 	}
 
-	file := &File{
+	file := withMtime(&File{
 		Name:   "yyy",
 		Size:   2,
-		Mtime:  time.Date(2021, 8, 19, 0, 41, 0, 0, time.UTC),
 		Parent: &dir,
-	}
-	file2 := &File{
+	}, time.Date(2021, 8, 19, 0, 41, 0, 0, time.UTC))
+	file2 := withMtime(&File{
 		Name:   "zzz",
 		Size:   3,
-		Mtime:  time.Date(2021, 8, 19, 0, 42, 0, 0, time.UTC),
 		Parent: &dir,
-	}
+	}, time.Date(2021, 8, 19, 0, 42, 0, 0, time.UTC))
 	dir.Files = fs.Files{file, file2}
 
 	dir.UpdateStats(false)
@@ -172,44 +169,39 @@ func TestUpdateStats(t *testing.T) {
 
 func TestUpdateStatsWithFileFiltering(t *testing.T) {
 	dir := Dir{
-		File: &File{
-			Name:  "xxx",
-			Size:  1,
-			Mtime: time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC),
-		},
+		File: withMtime(&File{
+			Name: "xxx",
+			Size: 1,
+		}, time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC)),
 		ItemCount: 1,
 	}
 
-	file := &File{
+	file := withMtime(&File{
 		Name:   "yyy.go",
 		Size:   2,
 		Usage:  2048,
-		Mtime:  time.Date(2021, 8, 19, 0, 41, 0, 0, time.UTC),
 		Parent: &dir,
-	}
-	file2 := &File{
+	}, time.Date(2021, 8, 19, 0, 41, 0, 0, time.UTC))
+	file2 := withMtime(&File{
 		Name:   "zzz.go",
 		Size:   3,
 		Usage:  1024,
-		Mtime:  time.Date(2021, 8, 19, 0, 42, 0, 0, time.UTC),
 		Parent: &dir,
-	}
+	}, time.Date(2021, 8, 19, 0, 42, 0, 0, time.UTC))
 	subdir := &Dir{
-		File: &File{
+		File: withMtime(&File{
 			Name:   "subdir",
 			Size:   4,
-			Mtime:  time.Date(2021, 8, 19, 0, 43, 0, 0, time.UTC),
 			Parent: &dir,
-		},
+		}, time.Date(2021, 8, 19, 0, 43, 0, 0, time.UTC)),
 		ItemCount: 1,
 	}
 	subsubdir := &Dir{
-		File: &File{
+		File: withMtime(&File{
 			Name:   "subsubdir",
 			Size:   4,
-			Mtime:  time.Date(2021, 8, 19, 0, 43, 0, 0, time.UTC),
 			Parent: subdir,
-		},
+		}, time.Date(2021, 8, 19, 0, 43, 0, 0, time.UTC)),
 		ItemCount: 1,
 	}
 	subdir.Files = fs.Files{subsubdir}
@@ -361,14 +353,13 @@ func BenchmarkUpdateStats(b *testing.B) {
 	for range dirs {
 		sub := &Dir{File: &File{Name: "sub", Parent: root}, ItemCount: 1, Files: make(fs.Files, 0, filesPerDir)}
 		for j := range filesPerDir {
-			sub.Files = append(sub.Files, &File{
+			sub.Files = append(sub.Files, withMtime(&File{
 				Name:   "file",
 				Size:   int64(j + 1),
 				Usage:  4096,
-				Mtime:  now,
 				Flag:   ' ',
 				Parent: sub,
-			})
+			}, now))
 		}
 		root.Files = append(root.Files, sub)
 	}
@@ -378,4 +369,10 @@ func BenchmarkUpdateStats(b *testing.B) {
 	for b.Loop() {
 		root.UpdateStats(false)
 	}
+}
+
+// withSharedUsage sets the shared usage of file, a literal, and returns it.
+func withSharedUsage(file *File, usage int64) *File {
+	file.SetSharedUsage(usage)
+	return file
 }

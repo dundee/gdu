@@ -117,10 +117,10 @@ func decodeDir(items []any, parent *Dir, byGdu bool) (dir *Dir, err error) {
 				file.Usage = int64(dsize)
 			}
 			if shsize, ok := jsonFloat(item["shsize"]); ok {
-				file.SharedUsage = int64(shsize)
+				file.SetSharedUsage(int64(shsize))
 			}
 			if mtime, ok := jsonFloat(item["mtime"]); ok {
-				file.Mtime = time.Unix(int64(mtime), 0)
+				file.SetMtime(time.Unix(int64(mtime), 0))
 			}
 			if notreg, ok := item["notreg"].(bool); ok && notreg {
 				file.Flag = '@'
@@ -188,7 +188,7 @@ func parseDirectoryMetadata(item any, top, byGdu bool) (dir *Dir, stats exported
 
 	dir = &Dir{File: &File{Flag: ' '}}
 	if mtime, ok := jsonFloat(dirMap["mtime"]); ok {
-		dir.Mtime = time.Unix(int64(mtime), 0)
+		dir.SetMtime(time.Unix(int64(mtime), 0))
 	}
 	if readError, ok := dirMap["read_error"].(bool); ok && readError {
 		dir.Flag = '!'

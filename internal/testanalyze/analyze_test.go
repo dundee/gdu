@@ -25,7 +25,7 @@ func TestAnalyzeDir(t *testing.T) {
 	assert.Equal(t, int64(12), result.GetItemCount())
 	assert.Equal(t,
 		time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
-		result.GetMtime(),
+		result.GetMtime().UTC(),
 	)
 
 	dir := result.(*analyze.Dir)
@@ -47,7 +47,7 @@ func TestAnalyzeDir(t *testing.T) {
 	assert.Equal(t, result, aaa.GetParent())
 	assert.Equal(t,
 		time.Date(2021, 8, 27, 22, 23, 27, 0, time.UTC),
-		aaa.GetMtime(),
+		aaa.GetMtime().UTC(),
 	)
 
 	// Verify "bbb" is a dir with GB-range size

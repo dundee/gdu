@@ -77,13 +77,12 @@ func processZipFile(zipPath string, info os.FileInfo) (zipDir *ZipDir, err error
 	// Create root directory
 	zipDir = &ZipDir{
 		Dir: &Dir{
-			File: &File{
+			File: withMtime(&File{
 				Name:  filepath.Base(zipPath),
 				Flag:  'Z', // Use 'Z' to identify zip files
 				Size:  info.Size(),
 				Usage: info.Size(),
-				Mtime: info.ModTime(),
-			},
+			}, info.ModTime()),
 			ItemCount: 1,
 			Files:     make(fs.Files, 0),
 		},
@@ -113,14 +112,13 @@ func processZipFile(zipPath string, info os.FileInfo) (zipDir *ZipDir, err error
 		// Create file item
 		parentDir := dirMap[dirPath]
 		zipFile := &ZipFile{
-			File: &File{
+			File: withMtime(&File{
 				Name:   path.Base(name),
 				Flag:   ' ',
 				Size:   clampSize(f.UncompressedSize64),
 				Usage:  clampSize(f.CompressedSize64),
-				Mtime:  f.FileInfo().ModTime(),
 				Parent: parentDir,
-			},
+			}, f.FileInfo().ModTime()),
 			zipPath:   zipPath,
 			inZipPath: name,
 		}
@@ -159,12 +157,11 @@ func ensureZipDirExists(dirMap map[string]*ZipDir, dirPath, zipPath string, root
 
 	newDir := &ZipDir{
 		Dir: &Dir{
-			File: &File{
+			File: withMtime(&File{
 				Name:   path.Base(dirPath),
 				Flag:   'Z',
-				Mtime:  rootDir.Mtime,
 				Parent: parent,
-			},
+			}, rootDir.GetMtime()),
 			ItemCount: 1,
 			Files:     make(fs.Files, 0),
 		},

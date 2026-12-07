@@ -20,7 +20,6 @@ func (a *MockedAnalyzer) AnalyzeDir(context.Context, string, analyze.Options) an
 			Name:  "test_dir",
 			Usage: 1e12 + 1,
 			Size:  1e12 + 2,
-			Mtime: time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
 		},
 		BasePath:  ".",
 		ItemCount: 12,
@@ -30,7 +29,6 @@ func (a *MockedAnalyzer) AnalyzeDir(context.Context, string, analyze.Options) an
 			Name:   "aaa",
 			Usage:  1e12 + 1,
 			Size:   1e12 + 2,
-			Mtime:  time.Date(2021, 8, 27, 22, 23, 27, 0, time.UTC),
 			Parent: dir,
 		},
 	}
@@ -39,7 +37,6 @@ func (a *MockedAnalyzer) AnalyzeDir(context.Context, string, analyze.Options) an
 			Name:   "bbb",
 			Usage:  1e9 + 1,
 			Size:   1e9 + 2,
-			Mtime:  time.Date(2021, 8, 27, 22, 23, 26, 0, time.UTC),
 			Parent: dir,
 		},
 	}
@@ -48,7 +45,6 @@ func (a *MockedAnalyzer) AnalyzeDir(context.Context, string, analyze.Options) an
 			Name:   "ccc",
 			Usage:  1e6 + 1,
 			Size:   1e6 + 2,
-			Mtime:  time.Date(2021, 8, 27, 22, 23, 25, 0, time.UTC),
 			Parent: dir,
 		},
 	}
@@ -56,9 +52,13 @@ func (a *MockedAnalyzer) AnalyzeDir(context.Context, string, analyze.Options) an
 		Name:   "ddd",
 		Usage:  1e3 + 1,
 		Size:   1e3 + 2,
-		Mtime:  time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
 		Parent: dir,
 	}
+	dir.SetMtime(time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC))
+	dir2.SetMtime(time.Date(2021, 8, 27, 22, 23, 27, 0, time.UTC))
+	dir3.SetMtime(time.Date(2021, 8, 27, 22, 23, 26, 0, time.UTC))
+	dir4.SetMtime(time.Date(2021, 8, 27, 22, 23, 25, 0, time.UTC))
+	file.SetMtime(time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC))
 	dir.Files = fs.Files{dir2, dir3, dir4, file}
 
 	return dir

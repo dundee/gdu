@@ -985,13 +985,14 @@ func TestBlockSizeEnvironmentSIFlagOverridesEnvironment(t *testing.T) {
 
 func newStdoutSymlinkFile() *analyze.File {
 	dir := &analyze.Dir{File: &analyze.File{Name: "test_dir"}}
-	return &analyze.File{
-		Name:    "bin",
-		Parent:  dir,
-		Size:    7,
-		Flag:    '@',
-		Symlink: "usr/bin",
+	file := &analyze.File{
+		Name:   "bin",
+		Parent: dir,
+		Size:   7,
+		Flag:   '@',
 	}
+	file.SetSymlinkTarget("usr/bin")
+	return file
 }
 
 func TestPrintItemShowsSymlinkTarget(t *testing.T) {

@@ -59,10 +59,9 @@ func TestStoredDirUpdateStatsWithMtimeUpdate(t *testing.T) {
 	}).(*StoredDir)
 
 	// Create a file with newer mtime
-	file := &File{
-		Name:  "newfile",
-		Mtime: time.Now().Add(time.Hour),
-	}
+	file := withMtime(&File{
+		Name: "newfile",
+	}, time.Now().Add(time.Hour))
 	dir.AddFile(file)
 
 	dir.UpdateStats(false)

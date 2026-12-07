@@ -86,7 +86,9 @@ func TestAnalyzePathWithTop(t *testing.T) {
 
 func TestExportSharedUsage(t *testing.T) {
 	root := &analyze.Dir{File: &analyze.File{Name: "root"}, BasePath: "."}
-	root.AddFile(&analyze.File{Name: "clone", Size: 8192, Usage: 4096, SharedUsage: 4096})
+	clone := &analyze.File{Name: "clone", Size: 8192, Usage: 4096}
+	clone.SetSharedUsage(4096)
+	root.AddFile(clone)
 
 	for _, tc := range []struct {
 		name    string

@@ -174,15 +174,9 @@ func TestNaturalSortByNameAsc(t *testing.T) {
 
 func TestSortByMtime(t *testing.T) {
 	files := fs.Files{
-		&File{
-			Mtime: time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC),
-		},
-		&File{
-			Mtime: time.Date(2021, 8, 19, 0, 41, 0, 0, time.UTC),
-		},
-		&File{
-			Mtime: time.Date(2021, 8, 19, 0, 42, 0, 0, time.UTC),
-		},
+		withMtime(&File{}, time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC)),
+		withMtime(&File{}, time.Date(2021, 8, 19, 0, 41, 0, 0, time.UTC)),
+		withMtime(&File{}, time.Date(2021, 8, 19, 0, 42, 0, 0, time.UTC)),
 	}
 
 	sort.Sort(sort.Reverse(fs.ByMtime(files)))
