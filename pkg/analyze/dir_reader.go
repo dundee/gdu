@@ -11,9 +11,10 @@ import (
 //
 // lists the entries of the directory at path, sorted by name as os.ReadDir
 // sorts them, and describes the directory itself. On error, the entries read
-// before the error are returned, and r is nil when the directory could not
-// be opened. Otherwise r describes the files among the entries with
-// r.statEntry and is closed with r.close once they are all resolved.
+// before the error are returned; a directory that could not be opened has
+// none. r describes the files among the entries with r.statEntry, and is
+// closed with r.close once they are all resolved, which is harmless for a
+// directory that could not be opened.
 //
 // On Unix the directory is opened once: it is read, described and its files
 // described through the same descriptor, so no path is walked again per file.

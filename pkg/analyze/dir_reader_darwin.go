@@ -1,3 +1,5 @@
+//go:build darwin
+
 package analyze
 
 import (
@@ -28,8 +30,9 @@ type dirEntrySys struct {
 	mode  uint32
 	nlink uint32
 	dev   int32
-	// stated tells that the fields describe the entry
-	stated bool
+	// complete tells that the fields describe the entry in full; an entry
+	// described in part is described with fstatat instead
+	complete bool
 }
 
 // bulkAttrs are the attributes asked of getattrlistbulk, which packs them
@@ -42,11 +45,12 @@ var bulkAttrs = unix.Attrlist{
 	Fileattr: unix.ATTR_FILE_LINKCOUNT | unix.ATTR_FILE_ALLOCSIZE | unix.ATTR_FILE_DATALENGTH,
 }
 
-// statedAttrs are the attributes describing a file in full.
+// completeCommonAttrs and completeFileAttrs are the attributes describing a
+// file in full.
 const (
-	statedCommonAttrs = unix.ATTR_CMN_DEVID | unix.ATTR_CMN_OBJTYPE | unix.ATTR_CMN_MODTIME |
+	completeCommonAttrs = unix.ATTR_CMN_DEVID | unix.ATTR_CMN_OBJTYPE | unix.ATTR_CMN_MODTIME |
 		unix.ATTR_CMN_ACCESSMASK | unix.ATTR_CMN_FILEID
-	statedFileAttrs = unix.ATTR_FILE_LINKCOUNT | unix.ATTR_FILE_ALLOCSIZE | unix.ATTR_FILE_DATALENGTH
+	completeFileAttrs = unix.ATTR_FILE_LINKCOUNT | unix.ATTR_FILE_ALLOCSIZE | unix.ATTR_FILE_DATALENGTH
 )
 
 // The values of fsobj_type_t, see sys/vnode.h.
@@ -217,8 +221,8 @@ func (r *dirReader) bulkEntry(rec []byte) (dirEntry, bool) {
 	}
 	sys.mode |= ifmt
 	e.typ = modeOf(sys.mode).Type()
-	sys.stated = !c.short && errno == 0 &&
-		common&statedCommonAttrs == statedCommonAttrs && fileAttrs&statedFileAttrs == statedFileAttrs
+	sys.complete = !c.short && errno == 0 &&
+		common&completeCommonAttrs == completeCommonAttrs && fileAttrs&completeFileAttrs == completeFileAttrs
 	e.sys = sys
 	return e, true
 }
@@ -248,7 +252,7 @@ func objTypeMode(typ uint32) (uint32, bool) {
 // statEntry describes the entry e, which is not a directory.
 func (r *dirReader) statEntry(e *dirEntry) (entryInfo, error) {
 	sys := &e.sys
-	if !sys.stated {
+	if !sys.complete {
 		return r.fstatEntry(e)
 	}
 	info := entryInfo{

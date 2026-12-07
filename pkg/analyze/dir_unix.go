@@ -51,9 +51,9 @@ func dirStatOf(stat *unix.Stat_t) dirStat {
 	return dirStat{mtime: statMtime(stat), ownUsage: int64(stat.Blocks) * devBSize, dev: uint64(stat.Dev)}
 }
 
-// entryInfoOf describes the file stat is of, as fileStats does for its
+// infoOfStat describes the file stat is of, as infoOf does from its
 // os.FileInfo.
-func entryInfoOf(stat *unix.Stat_t) entryInfo {
+func infoOfStat(stat *unix.Stat_t) entryInfo {
 	info := entryInfo{
 		mode:  modeOf(uint32(stat.Mode)),
 		size:  stat.Size,

@@ -48,7 +48,7 @@ func (r *dirReader) fstatEntry(e *dirEntry) (entryInfo, error) {
 	if err := r.lstat(e.name, &st); err != nil {
 		return entryInfo{}, &os.PathError{Op: "lstat", Path: filepath.Join(r.path, e.name), Err: err}
 	}
-	return entryInfoOf(&st), nil
+	return infoOfStat(&st), nil
 }
 
 // lstat describes the entry named name, not following a symlink.

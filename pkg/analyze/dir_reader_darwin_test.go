@@ -1,3 +1,5 @@
+//go:build darwin
+
 package analyze
 
 import (
@@ -146,7 +148,7 @@ func TestParseBulkLeavesPartialEntriesToFstatat(t *testing.T) {
 	entries := parseRecords(t, &r, failed, partial)
 	require.Len(t, entries, 2)
 	for i := range entries {
-		assert.False(t, entries[i].sys.stated, entries[i].name)
+		assert.False(t, entries[i].sys.complete, entries[i].name)
 		info, err := r.statEntry(&entries[i])
 		require.NoError(t, err)
 		assert.Equal(t, int64(10), info.size, "from fstatat")
