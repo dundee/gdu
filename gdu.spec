@@ -1,5 +1,5 @@
 Name:           gdu
-Version:        5.37.0
+Version:        6.0.0
 Release:        1
 Summary:        Pretty fast disk usage analyzer written in Go
 
@@ -52,6 +52,100 @@ install -Dpm 0755 %{name}.1 $RPM_BUILD_ROOT%{_mandir}/man1/gdu.1
 %{_mandir}/man1/gdu.1.gz
 
 %changelog
+* Mon Dec 7 2026 Daniel Milde - 6.0.0-1
+- feat!: major version bump by @dundee in #774
+- fix!: one database contract, with a completion marker by @dundee in #759
+- perf!: shrink the tree nodes by @dundee in #828
+- perf!: open the badger database once per run instead of per operation by @dundee in #773
+- refactor!: resolve the settings once and build the frontends from them by @dundee in #758
+- refactor!: fs.Item only reads the tree by @dundee in #757
+- refactor!: move the database drivers out of pkg/analyze by @dundee in #753
+- refactor!: keep a small public Go API, and the rest internal by @dundee in #752
+- feat: add minimum file size filter by @aminya in #786
+- feat: tell on stderr which directories a scan could not read, as du does by @dundee in #763
+- feat: add --self-update for binaries from GitHub releases by @dundee in #738
+- feat: support --exclusive-size on macOS (APFS clones) by @rofrol in #729
+- fix: exit when terminal is gone after shell by @jmichelsen in #823
+- fix: keep large inode IDs exact when importing JSON by @pcbeingused33 in #815
+- fix: refuse exporting a file path instead of writing it as a directory by @pcbeingused33 in #814
+- fix: preserve file paths in top JSON exports by @pcbeingused33 in #805
+- fix: apply time filters to direct file scans by @pcbeingused33 in #806
+- fix: respect false file flags in imported JSON by @kelpforge in #783
+- fix: let --no-cross run on Windows by @MankhongGarden in #784
+- fix: show shell completion in help by @aminya in #787
+- fix: fix vulnerabilities in Otel by @aminya in #788
+- fix: keep empty directories in ZIP archives by @spicysharkco in #792
+- fix: accept POSIX character classes in .gitignore patterns by @minilan677-netizen in #794
+- fix: clean up dead code and duplication and fix analyzer, TUI, and web UI bugs by @ShivamB25 in #795
+- fix: attribute hard links in name order by @tonycoder-hub in #797
+- fix: preserve shared size in filtered JSON exports by @pcbeingused33 in #799
+- fix: build linux/amd64 release binary as PIE by @dundee in #800
+- fix: mark unreadable directories in SQLite exports by @spicysharkco in #777
+- fix: show disk usage by default on Windows by @MankhongGarden in #737
+- fix: do not ask before quitting when the results are in a database by @dundee in #769
+- fix: move to the Linux trash on NFS, FUSE and old kernels too by @dundee in #768
+- fix: crashes, hangs and unbounded work: reveal, mouse, archives, file viewer, quitting by @dundee in #766
+- fix: choosing a device keeps the user's patterns and leaves out every other mount by @dundee in #765
+- fix: ncdu-compatible export, fast .gitignore matching, archive totals, LM Studio rule by @dundee in #762
+- fix: require the token on every API request by @dundee in #761
+- fix: keep archive entry and imported names inside their directory by @dundee in #760
+- fix: --db and -o no longer destroy files, Ctrl keys no longer delete, null config, build constraints by @dundee in #755
+- fix: guard the tree with one lock owned by the session by @dundee in #750
+- fix: count hard links by device and inode, and keep them counted when a link is removed by @dundee in #749
+- fix: resolve every scanned file in one place for all analyzers by @dundee in #746
+- fix: badger storage crashes, lost archives and empty exports; a third of the memory by @dundee in #742
+- fix: restore --read-from-storage by running scans through one shared session by @dundee in #740
+- fix: route every deletion through one guarded deleter by @dundee in #739
+- fix: remove custom wait by @dundee in #735
+- fix: remove queued items from their own parent by @ShivamB25 in #728
+- fix: drop marks when filter rows change by @ShivamB25 in #727
+- perf: faster directory reading on Unix and macOS by @dundee in #829
+- perf: total directories during the scan into badger by @dundee in #827
+- perf: faster scans into SQLite and split sqlite.go by @dundee in #826
+- perf: avoid os.Stat alloc in dirStats and duplicate join in walkDir by @dundee in #817
+- perf: lazily join entry path in resolveFile by @dundee in #816
+- perf: add *File fast path in aggregateDirEntries by @dundee in #818
+- perf: pre-normalize file type filter into extension map by @dundee in #819
+- perf: avoid allocations in archive extension checks by @dundee in #820
+- perf: encode badger records as protobuf instead of gob by @dundee in #743
+* Fri Nov 6 2026 Daniel Milde - 5.39.0-1
+- feat: add option to configure shell opened with b key by @timbretimber in #722
+- feat: add --exclusive-size to report bytes not shared by reflinks by @jamesbraid in #710
+- feat: mark unreadable directories in the JSON export by @jamesbraid in #712
+- feat: trash for MacOS by @dundee in #698
+- feat: highlight files that are safe to clean up by @dundee in #697
+- fix: keep tui open after shell exit on windows by @timbretimber in #721
+- fix: honor configured sorting in non-interactive listings by @kok-o in #703
+- fix: -x does not cross into btrfs subvolumes and snapshots by @simon04 in #711
+- fix: mark empty and unreadable top-level directories by @LuisFigueroaG in #716
+- fix: use on-disk size for compressed and sparse files on Windows by @nk-batman21 in #713
+- fix: clarify export shortcut in quit warning by @voidsipp in #717
+- fix: count root-level hard links only once by @mabunemeh in #709
+- fix: resolve symlinks in the scanned root for --no-cross by @itssali in #705
+- fix: report actual st_blocks for directories (XFS inline dirs) by @shivampwm2020 in #694
+- fix: print the displayed item count with --show-item-count by @LuisFigueroaG in #691
+- fix: zero disk usage instead of apparent size for online-only files by @AdamMagued in #692
+* Mon Oct 5 2026 Daniel Milde - 5.38.0-1
+- feat: add -G/--ignore-from-gitignore for .gitignore-style patterns by @TigerZCoder in #673
+- feat: quit on second ctrl+c during a scan by @dundee in #665
+- feat: allow ctrl+c to quit instead of stopping the scan by @dundee in #664
+- feat: allow scanning multiple directories by @dundee in #653
+- feat: add --trash-command option by @dundee in #652
+- feat: show bar for item count by @dundee in #649
+- feat: copy path of selected item to clipboard by @addielaruee in #645
+- feat: add treemap to the web UI by @mikhail-angelov in #651
+- feat: add delete and reveal actions to the web UI treemap by @mikhail-angelov in #659
+- fix: support ino in --output-attrs to preserve hardlinks by @AdamMagued in #686
+- fix: escape path separators in generated absolute path alternatives by @TigerZCoder in #672
+- fix: honor apparent-size flag in --top ranking by @VXNCXNX in #669
+- fix: honor --top and --depth when reading an input file by @VXNCXNX in #668
+- fix: skip macOS mounts reached through the Data volume with --no-cross by @anandghegde in #670
+- fix: honor --summarize and --depth for stored and archived items by @VXNCXNX in #660
+- fix: honor apparent-size flag in depth sort by @VXNCXNX in #630
+- fix: include same-filesystem bind mounts with --no-cross by @fzlzjerry in #662
+- fix: panic exporting top files from archives or a persistent DB by @VXNCXNX in #631
+- fix: prevent export progress from wrapping by @sjh9714 in #646
+- fix: StoreDir fixes by @dundee in #644
 * Tue Aug 18 2026 Daniel Milde - 5.37.0-1
 - feat: add web UI by @dundee in #617
 - feat: preview results found so far during a scan (Tab) by @ultranity in #594
