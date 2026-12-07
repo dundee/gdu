@@ -1,6 +1,6 @@
 //go:build linux
 
-package analyze
+package extent
 
 import (
 	"errors"
@@ -129,18 +129,18 @@ func extentBytes(path string, perRequest uint32) (exclusive, shared int64, err e
 	}
 }
 
-// extentMeter measures exclusive usage. It remembers the devices whose
+// Meter measures exclusive usage. It remembers the devices whose
 // filesystem has no FIEMAP (tmpfs, NFS, ...), so that their files are not
 // opened just to be refused again.
-type extentMeter struct {
+type Meter struct {
 	unsupportedDevs sync.Map // device ID -> struct{}
 }
 
-// measure returns the disk usage of a file as its exclusive bytes, and the
+// Measure returns the disk usage of a file as its exclusive bytes, and the
 // bytes in its shared extents. usage is the st_blocks figure; it is returned
 // unchanged, with nothing shared, for anything that is not a regular file with
 // allocated blocks or whose extent map cannot be read.
-func (m *extentMeter) measure(path string, info os.FileInfo, usage int64) (exclusive, shared int64) {
+func (m *Meter) Measure(path string, info os.FileInfo, usage int64) (exclusive, shared int64) {
 	if !info.Mode().IsRegular() || usage == 0 {
 		// Nothing is allocated, so there is nothing that could be shared.
 		return usage, 0
