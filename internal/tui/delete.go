@@ -3,12 +3,12 @@ package tui
 import (
 	"path/filepath"
 
+	"github.com/dundee/gdu/v6/internal/remove"
+	"github.com/dundee/gdu/v6/pkg/fs"
+	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
-
-	"github.com/dundee/gdu/v6/internal/remove"
-	"github.com/dundee/gdu/v6/pkg/fs"
 )
 
 // itemDeleter changes the filesystem and the tree for a confirmed deletion.
@@ -210,4 +210,70 @@ func (ui *UI) deleteTargets(targets []deleteTarget, action DeleteAction) {
 			ui.done <- struct{}{}
 		}
 	}()
+}
+
+// confirmDeletion asks before deleting targets, which were captured when the
+// deletion was requested: answering yes deletes exactly those, whatever is
+// selected or listed by then.
+func (ui *UI) confirmDeletion(targets []deleteTarget, action DeleteAction) {
+	if ui.noDelete {
+		ui.showMessage(" Deletion is disabled!")
+		return
+	}
+
+	// Check if deletion is allowed with active time filters
+	if ui.noDeleteWithFilter {
+		modal := tview.NewModal().
+			SetText("Deletion is disabled when a time filter is active.\n\n" +
+				"To override, set GDU_ALLOW_DELETE_WITH_FILTER=1").
+			AddButtons([]string{"OK"}).
+			SetDoneFunc(func(buttonIndex int, buttonLabel string) {
+				ui.pages.RemovePage("confirm")
+			})
+		if !ui.UseColors {
+			modal.SetBackgroundColor(tcell.ColorGray)
+		}
+		ui.pages.AddPage("confirm", modal, true, true)
+		return
+	}
+
+	if len(ui.markedItems) > 0 {
+		ui.confirmDeletionMarked(targets, action)
+	} else {
+		ui.confirmDeletionSelected(targets, action)
+	}
+}
+
+func (ui *UI) confirmDeletionSelected(targets []deleteTarget, action DeleteAction) {
+	if len(targets) == 0 {
+		return
+	}
+	modal := tview.NewModal().
+		SetText(
+			"Are you sure you want to " +
+				action.Verb() +
+				" \"" +
+				tview.Escape(targets[0].item.GetName()) +
+				"\"?",
+		).
+		AddButtons([]string{No, Yes, DontAskAgain}).
+		SetDoneFunc(func(buttonIndex int, buttonLabel string) {
+			switch buttonIndex {
+			case 2:
+				ui.askBeforeDelete = false
+				fallthrough
+			case 1:
+				ui.deleteTargets(targets, action)
+			}
+			ui.pages.RemovePage("confirm")
+		})
+
+	if !ui.UseColors {
+		modal.SetBackgroundColor(tcell.ColorGray)
+	} else {
+		modal.SetBackgroundColor(tcell.ColorBlack)
+	}
+	modal.SetBorderColor(tcell.ColorDefault)
+
+	ui.pages.AddPage("confirm", modal, true, true)
 }
