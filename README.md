@@ -41,6 +41,11 @@ Or you can use Gdu directly via Docker:
 
 ```
   gdu [flags] [directory_to_scan...]
+  gdu [command]
+
+Available Commands:
+  completion  Generate the autocompletion script for the specified shell
+  help        Help about any command
 
 Flags:
       --archive-browsing               Enable browsing of zip/jar/tar archives (tar, tar.gz, tar.bz2, tar.xz)
