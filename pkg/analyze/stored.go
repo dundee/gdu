@@ -46,8 +46,9 @@ func (a *StoredAnalyzer) LoadAnalysis(path string) (Node, error) {
 }
 
 // AnalyzeDir scans path into the database, replacing its analysis, as
-// Database says. The analysis is stored once UpdateStats has computed and
-// stored the totals of the returned tree.
+// Database says. The totals are stored as the scan goes, but for the files
+// with several hard links, which UpdateStats counts: the analysis is stored
+// once it has.
 func (a *StoredAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Options) Node {
 	s := a.begin(ctx, opts)
 
@@ -56,10 +57,13 @@ func (a *StoredAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Optio
 		slog.Warn("recording the analysis", "path", path, "err", err)
 		a.storage.failed.Store(true)
 	}
-	root := walkTree[*StoredDir](&a.BaseAnalyzer, s, &storedSink{a: a}, path, true)
-	if root == nil {
+	sink := &storedSink{a: a, scan: s}
+	scanned := walkTree[*storedScanDir](&a.BaseAnalyzer, s, sink, path, true)
+	if scanned == nil {
 		return nil
 	}
+	root := scanned.dir
+	root.scanned = &scannedTotals{filteringFiles: s.filteringFiles(), links: sink.links}
 	stopped := s.isCancelled()
 	root.stored = func() {
 		if err := endAnalysis(a.storage, storedFormat, path, stopped, a.storage.failed.Load()); err != nil {
@@ -88,6 +92,9 @@ type StoredDir struct {
 	// stored, set on the root of a scan, records that the analysis is
 	// stored once its totals are
 	stored func()
+	// scanned, set on the root of a scan, tells what its stored totals
+	// leave for UpdateStats to count
+	scanned *scannedTotals
 }
 
 func newStoredDir(storage records, path string, parent fs.Item) *StoredDir {
@@ -325,6 +332,15 @@ func (f *StoredDir) updateStats(links *fs.HardLinks, filteringFiles bool) {
 		return
 	}
 
+	if scanned := f.scanned; scanned != nil {
+		f.scanned = nil
+		if scanned.filteringFiles == filteringFiles {
+			f.countScannedLinks(scanned.links, links)
+			f.finishStored()
+			return
+		}
+	}
+
 	curMtime := f.Mtime
 	curFlag := f.Flag
 	dev := f.Dev
@@ -336,7 +352,11 @@ func (f *StoredDir) updateStats(links *fs.HardLinks, filteringFiles bool) {
 	totals.ownUsage = f.OwnUsage
 	f.ItemCount, f.Size, f.Usage = resolveDirStats(totals, filteringFiles)
 	f.store()
+	f.finishStored()
+}
 
+// finishStored records, on the root of a scan, that its analysis is stored.
+func (f *StoredDir) finishStored() {
 	if f.stored != nil {
 		f.stored()
 		f.stored = nil

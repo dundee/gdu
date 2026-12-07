@@ -3,100 +3,120 @@ package analyze
 import (
 	"log/slog"
 	"path/filepath"
-	"slices"
 	"sync"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
 )
 
-// storedSink stores each directory of a scan as soon as its entries are
-// known. The scanned root is returned with its entries; the directories
-// below it are left to be loaded from the database when needed.
+// storedScanDir is a directory of a scan into a RecordStore.
+type storedScanDir struct {
+	// dir is the directory walked, which holds its entries until it is
+	// closed and stored. Its parent is the walked directory of its parent.
+	dir *StoredDir
+	// entry is the placeholder of the directory among the entries of its
+	// parent, or nil for the scanned root
+	entry  *StoredDir
+	totals *runningTotals
+}
+
+// storedSink stores each directory of a scan once it is closed, with its
+// totals added up as the scan goes. The scanned root is returned with its
+// entries; the directories below it are left to be loaded from the database
+// when needed.
+//
+// A file with several hard links is left out of the totals, as which of its
+// links the scan meets first is a matter of timing: the sink collects the
+// links, and UpdateStats counts each file through the first of its links in
+// tree order, as it does for a tree it computes the totals of.
 type storedSink struct {
 	a       *StoredAnalyzer
-	root    *StoredDir
+	scan    *scan
 	pruneMu sync.Mutex
+
+	linksMu sync.Mutex
+	links   []scannedLink
 }
 
-func (s *storedSink) openDir(parent *StoredDir, path string, root bool) (*StoredDir, bool) {
+func (s *storedSink) openDir(parent *storedScanDir, path string, root bool) (*storedScanDir, bool) {
+	d := &storedScanDir{dir: newStoredDir(s.a.storage, path, nil)}
+	d.dir.loaded = true
 	if !root {
-		parent.Dir.AddFile(newStoredDir(s.a.storage, path, parent))
+		d.dir.Parent = parent.dir
+		d.entry = newStoredDir(s.a.storage, path, parent.dir)
+		parent.dir.Dir.AddFile(d.entry)
 	}
-	dir := newStoredDir(s.a.storage, path, nil)
-	dir.loaded = true
-	dir.ItemCount = 1
-	if root {
-		s.root = dir
-	}
-	return dir, true
+	return d, true
 }
 
-func (*storedSink) readDir(dir *StoredDir, path string, err error, entries int) {
-	dir.Flag = getDirFlag(err, entries)
+func (*storedSink) readDir(d *storedScanDir, path string, err error, entries int) {
+	dir := d.dir
 	dir.Files = make(fs.Files, 0, entries)
 	dir.Mtime, dir.OwnUsage, dir.Dev = dirStats(path)
+	d.totals = newRunningTotals(dir.Mtime, dir.OwnUsage)
+	d.totals.setFlag(getDirFlag(err, entries))
 }
 
-func (*storedSink) resolveOptions(*StoredDir) resolveOptions {
+func (*storedSink) resolveOptions(*storedScanDir) resolveOptions {
 	return resolveOptions{browseArchives: true}
 }
 
-func (s *storedSink) addFile(dir *StoredDir, entry *fileEntry) int64 {
-	if entry.archive != nil {
-		path := filepath.Join(dir.GetPath(), entry.name)
-		s.a.storeArchive(entry.archive, path)
-		dir.Dir.AddFile(newStoredDir(s.a.storage, path, dir))
-		return entry.archive.GetUsage()
+func (s *storedSink) addFile(d *storedScanDir, entry *fileEntry) int64 {
+	if archive := entry.archive; archive != nil {
+		path := filepath.Join(d.dir.GetPath(), entry.name)
+		s.a.storeArchive(archive, path)
+		placeholder := newStoredDir(s.a.storage, path, d.dir)
+		placeholder.ItemCount, placeholder.Size, placeholder.Usage = archive.GetItemCount(), archive.GetSize(), archive.GetUsage()
+		placeholder.Mtime, placeholder.Flag = archive.GetMtime(), archive.GetFlag()
+		d.dir.Dir.AddFile(placeholder)
+		d.totals.addEntry(placeholder.ItemCount, placeholder.Size, placeholder.Usage, placeholder.Mtime, placeholder.Flag, true)
+		return placeholder.Usage
 	}
-	file := entry.item(dir)
-	dir.Dir.AddFile(file)
-	return file.GetUsage()
+
+	file := entry.item(d.dir).(*File)
+	d.dir.Dir.AddFile(file)
+	if file.Mli != 0 {
+		s.linksMu.Lock()
+		s.links = append(s.links, scannedLink{key: fs.InodeKey{Dev: d.dir.Dev, Ino: file.Mli}, file: file})
+		s.linksMu.Unlock()
+		d.totals.addEntry(1, 0, 0, file.Mtime, file.Flag, false)
+	} else {
+		d.totals.addEntry(1, file.Size, file.Usage, file.Mtime, file.Flag, false)
+	}
+	return file.Usage
 }
 
-func (*storedSink) fileError(dir *StoredDir) {
-	dir.SetFlag('!')
+func (*storedSink) fileError(d *storedScanDir) {
+	d.totals.setFlag('!')
 }
 
-func (s *storedSink) entriesDone(dir *StoredDir) {
-	if err := s.a.storage.storeRecord(dir.GetPath(), dir.record()); err != nil {
-		slog.Warn("storing directory", "path", dir.GetPath(), "err", err)
-	}
-	if dir != s.root {
-		// stored, and loaded again from the database when needed
-		dir.Files = nil
-	}
-}
+func (*storedSink) entriesDone(*storedScanDir) {}
 
-func (*storedSink) closeDir(*StoredDir) {}
-
-func (*storedSink) addDir(_, _ *StoredDir) {}
-
-func (s *storedSink) discardDir(parent, child *StoredDir) {
-	s.pruneMu.Lock()
-	defer s.pruneMu.Unlock()
-
-	// The scanned root stays loaded and has an in-memory placeholder for each
-	// child. Nested directories have already released their entries, so update
-	// their persisted parent record as well.
-	for _, entry := range parent.Files {
-		if entry.IsDir() && entry.GetName() == child.GetName() {
-			parent.Files = parent.Files.Remove(entry)
-			break
-		}
-	}
-
-	record, err := s.a.storage.loadRecord(parent.GetPath())
-	if err != nil {
-		slog.Warn("loading directory to remove filtered child", "path", parent.GetPath(), "err", err)
-		s.a.storage.failed.Store(true)
+func (s *storedSink) closeDir(d *storedScanDir) {
+	dir := d.dir
+	dir.ItemCount, dir.Size, dir.Usage, dir.Mtime, dir.Flag = d.totals.result(s.scan.filteringFiles())
+	dir.store()
+	if d.entry == nil {
 		return
 	}
-	record.Entries = slices.DeleteFunc(record.Entries, func(entry storedEntry) bool {
-		return entry.Dir && entry.Name == child.GetName()
-	})
-	if err := s.a.storage.storeRecord(parent.GetPath(), record); err != nil {
-		slog.Warn("storing directory without filtered child", "path", parent.GetPath(), "err", err)
-	}
+
+	entry := d.entry
+	entry.ItemCount, entry.Size, entry.Usage, entry.OwnUsage = dir.ItemCount, dir.Size, dir.Usage, dir.OwnUsage
+	entry.Mtime, entry.Flag, entry.Dev = dir.Mtime, dir.Flag, dir.Dev
+	// stored, and loaded again from the database when needed
+	dir.Files = nil
+}
+
+func (*storedSink) addDir(parent, child *storedScanDir) {
+	dir := child.dir
+	parent.totals.addEntry(dir.ItemCount, dir.Size, dir.Usage, dir.Mtime, dir.Flag, true)
+}
+
+// discardDir removes child from the entries of parent, which is stored only
+// once it is closed.
+func (s *storedSink) discardDir(parent, child *storedScanDir) {
+	s.pruneMu.Lock()
+	defer s.pruneMu.Unlock()
+	parent.dir.Files = parent.dir.Files.Remove(child.entry)
 }
 
 // storeArchive stores the directories of a browsed archive lying at path, so
