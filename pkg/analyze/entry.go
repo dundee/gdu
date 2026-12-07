@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
 )
@@ -13,9 +14,10 @@ import (
 // directory, as resolveFile resolves it.
 type fileEntry struct {
 	name string
-	// info describes the entry, or the file it links to when symlinks are
-	// followed
-	info  os.FileInfo
+	// size and mtime are the entry's, or those of the file it links to when
+	// symlinks are followed
+	size  int64
+	mtime time.Time
 	flag  rune
 	usage int64
 	// shared is the part of the disk usage shared with other files, measured
@@ -41,64 +43,63 @@ type resolveOptions struct {
 	links *linkTracker
 }
 
-// resolveFile resolves the entry d of the directory at dirPath. It reports
-// false when a filter excludes the entry, and returns an error when the entry
-// cannot be read, which makes its directory one read with errors.
+// resolveFile resolves the entry d of the directory at dirPath, read by r.
+// It reports false when a filter excludes the entry, and returns an error when
+// the entry cannot be read, which makes its directory one read with errors.
 //
 // Every analyzer resolves the entries it counts here, so that they all count
 // the same: the filters, followed symlinks, archives, hard links and disk
 // usage are decided in one place.
-func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (fileEntry, bool, error) {
-	name := d.Name()
+func (s *scan) resolveFile(r *dirReader, dirPath string, d *dirEntry, opts resolveOptions) (fileEntry, bool, error) {
+	name := d.name
 	if s.filtering && s.ignoresName(name) {
 		return fileEntry{}, false, nil
 	}
 
-	info, err := d.Info()
+	info, err := r.statEntry(d)
 	if err != nil {
 		return fileEntry{}, false, err
 	}
 	var path string
-	if s.opts.FollowSymlinks && info.Mode()&os.ModeSymlink != 0 {
+	if s.opts.FollowSymlinks && info.mode&os.ModeSymlink != 0 {
 		target, err := followSymlink(joinOnce(&path, dirPath, name), s.opts.AnnexedSize)
 		if err != nil {
 			return fileEntry{}, false, err
 		}
 		if target != nil {
-			info = target
+			info = infoOf(target, path)
 		}
 	}
 
 	// after following, so the filter judges the file whose size is counted
-	if s.filtering && s.excludesInfo(info) {
+	if s.filtering && s.excludes(info.mtime, info.size) {
 		return fileEntry{}, false, nil
 	}
 
 	var symlink string
-	if d.Type()&os.ModeSymlink != 0 {
-		symlink = readSymlinkTarget(d.Type(), joinOnce(&path, dirPath, name))
+	if d.typ&os.ModeSymlink != 0 {
+		symlink = readSymlinkTarget(d.typ, joinOnce(&path, dirPath, name))
 	}
 
 	entry := fileEntry{
 		name:    name,
-		info:    info,
-		flag:    getFlag(info),
+		size:    info.size,
+		mtime:   info.mtime,
+		flag:    info.flag(),
 		symlink: symlink,
 	}
 
 	// Only a regular file is opened as an archive: opening a FIFO would block
 	// the scan, and a symlink to an archive would count the archive twice.
-	if opts.browseArchives && s.opts.ArchiveBrowsing && info.Mode().IsRegular() && (isZipFile(name) || isTarFile(name)) {
-		if entry.archive = openArchive(s.ctx, joinOnce(&path, dirPath, name), name, info); entry.archive != nil {
-			return entry, true, nil
+	if opts.browseArchives && s.opts.ArchiveBrowsing && info.mode.IsRegular() && (isZipFile(name) || isTarFile(name)) {
+		if fi, err := info.fileInfo(joinOnce(&path, dirPath, name)); err == nil {
+			if entry.archive = openArchive(s.ctx, path, name, fi); entry.archive != nil {
+				return entry, true, nil
+			}
 		}
 	}
 
-	var statsPath string
-	if fileStatsNeedsPath(info) {
-		statsPath = joinOnce(&path, dirPath, name)
-	}
-	entry.usage, entry.link = fileStats(info, statsPath)
+	entry.usage, entry.link = info.usage, info.link
 	if entry.link != (inodeKey{}) {
 		entry.flag = 'H'
 		if opts.links != nil && !opts.links.claim(entry.link) {
@@ -107,7 +108,9 @@ func (s *scan) resolveFile(dirPath string, d os.DirEntry, opts resolveOptions) (
 		}
 	}
 	if s.extents != nil {
-		entry.usage, entry.shared = s.measureSharedUsage(joinOnce(&path, dirPath, name), info, entry.usage)
+		if fi, err := info.fileInfo(joinOnce(&path, dirPath, name)); err == nil {
+			entry.usage, entry.shared = s.measureSharedUsage(path, fi, entry.usage)
+		}
 	}
 	return entry, true, nil
 }
@@ -127,14 +130,14 @@ func (s *scan) ignoresName(name string) bool {
 	return s.opts.IgnoreFile != nil && s.opts.IgnoreFile(name)
 }
 
-// excludesInfo reports whether the mtime or apparent size filter leaves out
-// the file described by info. It is checked only when the scan filters files
-// (see scan.filtering).
-func (s *scan) excludesInfo(info os.FileInfo) bool {
-	if s.opts.TimeFilter != nil && !s.opts.TimeFilter(info.ModTime()) {
+// excludes reports whether the mtime or apparent size filter leaves out a
+// file of the given mtime and size. It is checked only when the scan filters
+// files (see scan.filtering).
+func (s *scan) excludes(mtime time.Time, size int64) bool {
+	if s.opts.TimeFilter != nil && !s.opts.TimeFilter(mtime) {
 		return true
 	}
-	return s.opts.MinSize > 0 && info.Size() < s.opts.MinSize
+	return s.opts.MinSize > 0 && size < s.opts.MinSize
 }
 
 // item returns the entry as an item of the in-memory tree, in parent.
@@ -146,12 +149,12 @@ func (e *fileEntry) item(parent fs.Item) fs.Item {
 	file := &File{
 		Name:   e.name,
 		Flag:   e.flag,
-		Size:   e.info.Size(),
+		Size:   e.size,
 		Usage:  e.usage,
 		Mli:    e.link.ino,
 		Parent: parent,
 	}
-	file.SetMtime(e.info.ModTime())
+	file.SetMtime(e.mtime)
 	file.SetSharedUsage(e.shared)
 	file.SetSymlinkTarget(e.symlink)
 	return file

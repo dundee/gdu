@@ -48,13 +48,12 @@ func (s *storedSink) openDir(parent *storedScanDir, path string, root bool) (*st
 	return d, true
 }
 
-func (*storedSink) readDir(d *storedScanDir, path string, err error, entries int) {
+func (*storedSink) readDir(d *storedScanDir, stat dirStat, err error, entries int) {
 	dir := d.dir
 	dir.Files = make(fs.Files, 0, entries)
-	mtime, ownUsage, dev := dirStats(path)
-	dir.OwnUsage, dir.Dev = ownUsage, dev
-	dir.SetMtime(mtime)
-	d.totals = newRunningTotals(mtime, ownUsage)
+	dir.OwnUsage, dir.Dev = stat.ownUsage, stat.dev
+	dir.SetMtime(stat.mtime)
+	d.totals = newRunningTotals(stat.mtime, stat.ownUsage)
 	d.totals.setFlag(getDirFlag(err, entries))
 }
 

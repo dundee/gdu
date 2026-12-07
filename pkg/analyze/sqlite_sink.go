@@ -58,12 +58,11 @@ func (s *sqliteSink) openDir(parent *sqliteDir, path string, root bool) (*sqlite
 	if !root {
 		dir.parentID = parent.id
 	}
-	mtime, ownUsage, _ := dirStats(path)
-	dir.totals = newRunningTotals(mtime, ownUsage)
 	return dir, true
 }
 
-func (*sqliteSink) readDir(dir *sqliteDir, _ string, err error, entries int) {
+func (*sqliteSink) readDir(dir *sqliteDir, stat dirStat, err error, entries int) {
+	dir.totals = newRunningTotals(stat.mtime, stat.ownUsage)
 	dir.totals.setFlag(getDirFlag(err, entries))
 }
 
@@ -72,7 +71,7 @@ func (s *sqliteSink) resolveOptions(*sqliteDir) resolveOptions {
 }
 
 func (s *sqliteSink) addFile(dir *sqliteDir, entry *fileEntry) int64 {
-	mtime := entry.info.ModTime()
+	mtime := entry.mtime
 	if archive := entry.archive; archive != nil {
 		id := s.nextID()
 		dir.rows = append(dir.rows, sqliteRow{
@@ -92,7 +91,7 @@ func (s *sqliteSink) addFile(dir *sqliteDir, entry *fileEntry) int64 {
 	}
 
 	// a file met through another hard link before is counted there
-	size, usage := entry.info.Size(), entry.usage
+	size, usage := entry.size, entry.usage
 	if entry.duplicate {
 		size, usage = 0, 0
 	}

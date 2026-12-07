@@ -72,15 +72,14 @@ func (s *treeSink) openDir(parent *Dir, path string, root bool) (*Dir, bool) {
 	return dir, true
 }
 
-func (s *treeSink) readDir(dir *Dir, path string, err error, entries int) {
-	mtime, ownUsage, dev := dirStats(path)
+func (s *treeSink) readDir(dir *Dir, stat dirStat, err error, entries int) {
 	lock := s.shared(dir)
 	lock.Lock()
 	defer lock.Unlock()
 	dir.Flag = getDirFlag(err, entries)
 	dir.Files = make(fs.Files, 0, entries)
-	dir.OwnUsage, dir.Dev = ownUsage, dev
-	dir.SetMtime(mtime)
+	dir.OwnUsage, dir.Dev = stat.ownUsage, stat.dev
+	dir.SetMtime(stat.mtime)
 }
 
 func (*treeSink) resolveOptions(*Dir) resolveOptions {
@@ -159,7 +158,12 @@ func getDirFlag(err error, items int) rune {
 }
 
 func getFlag(f os.FileInfo) rune {
-	if f.Mode()&os.ModeSymlink != 0 || f.Mode()&os.ModeSocket != 0 {
+	return flagOfMode(f.Mode())
+}
+
+// flagOfMode returns the flag of a file of the given mode.
+func flagOfMode(mode os.FileMode) rune {
+	if mode&os.ModeSymlink != 0 || mode&os.ModeSocket != 0 {
 		return '@'
 	}
 	return ' '
