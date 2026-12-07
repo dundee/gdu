@@ -91,9 +91,9 @@ func (f *File) EncodeJSON(writer io.Writer, _ bool, attributes fs.JSONAttributes
 		buff = append(buff, `,"dsize":`...)
 		buff = strconv.AppendInt(buff, f.GetUsage(), 10)
 	}
-	if attributes.Includes("shsize") && f.SharedUsage > 0 {
+	if shared := f.GetSharedUsage(); attributes.Includes("shsize") && shared > 0 {
 		buff = append(buff, `,"shsize":`...)
-		buff = strconv.AppendInt(buff, f.SharedUsage, 10)
+		buff = strconv.AppendInt(buff, shared, 10)
 	}
 	if attributes.Includes("mtime") && !f.GetMtime().IsZero() {
 		buff = append(buff, `,"mtime":`...)

@@ -51,8 +51,10 @@ func (s *storedSink) openDir(parent *storedScanDir, path string, root bool) (*st
 func (*storedSink) readDir(d *storedScanDir, path string, err error, entries int) {
 	dir := d.dir
 	dir.Files = make(fs.Files, 0, entries)
-	dir.Mtime, dir.OwnUsage, dir.Dev = dirStats(path)
-	d.totals = newRunningTotals(dir.Mtime, dir.OwnUsage)
+	mtime, ownUsage, dev := dirStats(path)
+	dir.OwnUsage, dir.Dev = ownUsage, dev
+	dir.SetMtime(mtime)
+	d.totals = newRunningTotals(mtime, ownUsage)
 	d.totals.setFlag(getDirFlag(err, entries))
 }
 
@@ -66,9 +68,10 @@ func (s *storedSink) addFile(d *storedScanDir, entry *fileEntry) int64 {
 		s.a.storeArchive(archive, path)
 		placeholder := newStoredDir(s.a.storage, path, d.dir)
 		placeholder.ItemCount, placeholder.Size, placeholder.Usage = archive.GetItemCount(), archive.GetSize(), archive.GetUsage()
-		placeholder.Mtime, placeholder.Flag = archive.GetMtime(), archive.GetFlag()
+		placeholder.Flag = archive.GetFlag()
+		placeholder.SetMtime(archive.GetMtime())
 		d.dir.Dir.AddFile(placeholder)
-		d.totals.addEntry(placeholder.ItemCount, placeholder.Size, placeholder.Usage, placeholder.Mtime, placeholder.Flag, true)
+		d.totals.addEntry(placeholder.ItemCount, placeholder.Size, placeholder.Usage, archive.GetMtime(), placeholder.Flag, true)
 		return placeholder.Usage
 	}
 
@@ -78,9 +81,9 @@ func (s *storedSink) addFile(d *storedScanDir, entry *fileEntry) int64 {
 		s.linksMu.Lock()
 		s.links = append(s.links, scannedLink{key: fs.InodeKey{Dev: d.dir.Dev, Ino: file.Mli}, file: file})
 		s.linksMu.Unlock()
-		d.totals.addEntry(1, 0, 0, file.Mtime, file.Flag, false)
+		d.totals.addEntry(1, 0, 0, file.GetMtime(), file.Flag, false)
 	} else {
-		d.totals.addEntry(1, file.Size, file.Usage, file.Mtime, file.Flag, false)
+		d.totals.addEntry(1, file.Size, file.Usage, file.GetMtime(), file.Flag, false)
 	}
 	return file.Usage
 }
@@ -93,7 +96,9 @@ func (*storedSink) entriesDone(*storedScanDir) {}
 
 func (s *storedSink) closeDir(d *storedScanDir) {
 	dir := d.dir
-	dir.ItemCount, dir.Size, dir.Usage, dir.Mtime, dir.Flag = d.totals.result(s.scan.filteringFiles())
+	itemCount, size, usage, mtime, flag := d.totals.result(s.scan.filteringFiles())
+	dir.ItemCount, dir.Size, dir.Usage, dir.Flag = itemCount, size, usage, flag
+	dir.SetMtime(mtime)
 	dir.store()
 	if d.entry == nil {
 		return
@@ -101,14 +106,15 @@ func (s *storedSink) closeDir(d *storedScanDir) {
 
 	entry := d.entry
 	entry.ItemCount, entry.Size, entry.Usage, entry.OwnUsage = dir.ItemCount, dir.Size, dir.Usage, dir.OwnUsage
-	entry.Mtime, entry.Flag, entry.Dev = dir.Mtime, dir.Flag, dir.Dev
+	entry.Flag, entry.Dev = dir.Flag, dir.Dev
+	entry.SetMtime(mtime)
 	// stored, and loaded again from the database when needed
 	dir.Files = nil
 }
 
 func (*storedSink) addDir(parent, child *storedScanDir) {
 	dir := child.dir
-	parent.totals.addEntry(dir.ItemCount, dir.Size, dir.Usage, dir.Mtime, dir.Flag, true)
+	parent.totals.addEntry(dir.ItemCount, dir.Size, dir.Usage, dir.GetMtime(), dir.Flag, true)
 }
 
 // discardDir removes child from the entries of parent, which is stored only

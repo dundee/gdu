@@ -121,14 +121,14 @@ func TestCurrentDirSnapshotKeepsDirOwnUsage(t *testing.T) {
 
 func TestCurrentDirSnapshotKeepsSharedUsage(t *testing.T) {
 	live := &Dir{File: &File{Name: "root"}, Files: make(fs.Files, 0, 1)}
-	live.AddFile(&File{Name: "clone", Size: 8192, Usage: 4096, SharedUsage: 4096, Parent: live})
+	live.AddFile(withSharedUsage(&File{Name: "clone", Size: 8192, Usage: 4096, Parent: live}, 4096))
 
 	analyzer := CreateAnalyzer()
 	analyzer.setCurrentDir(&preview{root: live})
 	snapshot := analyzer.GetCurrentDir().(*Dir)
 
 	require.Len(t, snapshot.Files, 1)
-	assert.Equal(t, int64(4096), snapshot.Files[0].(*File).SharedUsage)
+	assert.Equal(t, int64(4096), snapshot.Files[0].(*File).GetSharedUsage())
 }
 
 func TestCurrentDirSnapshotPreservesArchiveItems(t *testing.T) {

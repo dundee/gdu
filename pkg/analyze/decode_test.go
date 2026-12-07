@@ -279,7 +279,7 @@ func TestReadAnalysisSharedUsage(t *testing.T) {
 	assert.Nil(t, err)
 	clone := dir.Files[0].(*File)
 	assert.Equal(t, int64(4096), clone.Usage)
-	assert.Equal(t, int64(4096), clone.SharedUsage)
+	assert.Equal(t, int64(4096), clone.GetSharedUsage())
 }
 
 func TestReadAnalysisBooleanFileFlags(t *testing.T) {

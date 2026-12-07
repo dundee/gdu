@@ -327,9 +327,9 @@ func TestAnalyzersRecordSharedUsage(t *testing.T) {
 					file, ok := f.(*File)
 					require.True(t, ok)
 					if exclusive {
-						assert.Equal(t, int64(size), file.SharedUsage, f.GetName())
+						assert.Equal(t, int64(size), file.GetSharedUsage(), f.GetName())
 					} else {
-						assert.Equal(t, int64(0), file.SharedUsage, "only measured with exclusive size")
+						assert.Equal(t, int64(0), file.GetSharedUsage(), "only measured with exclusive size")
 					}
 				}
 			}
@@ -604,7 +604,7 @@ func TestEveryAnalyzerUsesExclusiveSizeWithFakeKernel(t *testing.T) {
 			}
 			for child := range root.GetFiles(fs.SortByName, fs.SortAsc) {
 				if file, ok := child.(*File); ok {
-					assert.Equal(t, int64(12288), file.SharedUsage, "shared bytes of %s", child.GetName())
+					assert.Equal(t, int64(12288), file.GetSharedUsage(), "shared bytes of %s", child.GetName())
 				}
 			}
 		})

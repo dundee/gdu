@@ -20,12 +20,11 @@ func init() {
 
 func TestEncode(t *testing.T) {
 	dir := &Dir{
-		File: &File{
+		File: withMtime(&File{
 			Name:  "test_dir",
 			Size:  10,
 			Usage: 18,
-			Mtime: time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC),
-		},
+		}, time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC)),
 		ItemCount: 4,
 		BasePath:  ".",
 	}
@@ -45,14 +44,13 @@ func TestEncode(t *testing.T) {
 		Usage:  4,
 		Parent: subdir,
 	}
-	file2 := &File{
+	file2 := withMtime(&File{
 		Name:   "file",
 		Size:   5,
 		Usage:  6,
 		Parent: subdir,
 		Flag:   '@',
-		Mtime:  time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC),
-	}
+	}, time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC))
 	file3 := &File{
 		Name: "file3",
 		Mli:  1234,
@@ -85,21 +83,19 @@ func TestEncodeEmptyDir(t *testing.T) {
 
 func TestEncodeSelectedAttributes(t *testing.T) {
 	dir := &Dir{
-		File: &File{
+		File: withMtime(&File{
 			Name:  "test_dir",
 			Size:  10,
 			Usage: 18,
-			Mtime: time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC),
-		},
+		}, time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC)),
 		BasePath: ".",
 	}
-	dir.AddFile(&File{
+	dir.AddFile(withMtime(&File{
 		Name:  "file",
 		Size:  3,
 		Usage: 4,
-		Mtime: time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC),
 		Flag:  '@',
-	})
+	}, time.Date(2021, 8, 19, 0, 40, 0, 0, time.UTC)))
 
 	var buff bytes.Buffer
 	err := dir.EncodeJSON(&buff, true, fs.JSONAttributes{"asize": {}, "dsize": {}})
@@ -192,7 +188,7 @@ func TestExportMarksAnUnreadableDirectory(t *testing.T) {
 
 func TestEncodeSharedUsage(t *testing.T) {
 	dir := &Dir{File: &File{Name: "test_dir"}, BasePath: "."}
-	dir.AddFile(&File{Name: "clone", Size: 8192, Usage: 4096, SharedUsage: 4096})
+	dir.AddFile(withSharedUsage(&File{Name: "clone", Size: 8192, Usage: 4096}, 4096))
 	dir.AddFile(&File{Name: "plain", Size: 4096, Usage: 4096})
 
 	var buff bytes.Buffer

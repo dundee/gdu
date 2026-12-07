@@ -153,7 +153,6 @@ func createDirWithExtensions() *analyze.Dir {
 			Name:  "test_dir",
 			Usage: 1e9,
 			Size:  1e9,
-			Mtime: time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
 		},
 		BasePath:  ".",
 		ItemCount: 6,
@@ -163,7 +162,6 @@ func createDirWithExtensions() *analyze.Dir {
 			Name:   "subdir",
 			Usage:  1e6,
 			Size:   1e6,
-			Mtime:  time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
 			Parent: dir,
 		},
 	}
@@ -171,29 +169,28 @@ func createDirWithExtensions() *analyze.Dir {
 		Name:   "main.go",
 		Usage:  1e6,
 		Size:   1e6,
-		Mtime:  time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
 		Parent: dir,
 	}
 	yamlFile := &analyze.File{
 		Name:   "config.yaml",
 		Usage:  1e3,
 		Size:   1e3,
-		Mtime:  time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
 		Parent: dir,
 	}
 	jsonFile := &analyze.File{
 		Name:   "data.json",
 		Usage:  1e4,
 		Size:   1e4,
-		Mtime:  time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
 		Parent: dir,
 	}
 	noExtFile := &analyze.File{
 		Name:   "Makefile",
 		Usage:  500,
 		Size:   500,
-		Mtime:  time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC),
 		Parent: dir,
+	}
+	for _, file := range []*analyze.File{dir.File, subdir.File, goFile, yamlFile, jsonFile, noExtFile} {
+		file.SetMtime(time.Date(2021, 8, 27, 22, 23, 24, 0, time.UTC))
 	}
 	dir.Files = fs.Files{subdir, goFile, yamlFile, jsonFile, noExtFile}
 	return dir

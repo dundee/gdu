@@ -13,20 +13,34 @@ import (
 
 var _ fs.SymlinkItem = (*File)(nil)
 
-// File struct
+// File is a file of an analyzed tree, or a directory as the File embedded in
+// a Dir. A tree holds one for every file it counts, so it is kept small: the
+// mtime takes 12 bytes rather than the 24 of a time.Time, and what few files
+// have, a symlink target or shared usage, is kept apart.
 type File struct {
-	Mtime   time.Time
-	Parent  fs.Item
-	Name    string
-	Symlink string
-	Size    int64
-	Usage   int64
-	// SharedUsage is the bytes shared with other files, measured only with
-	// --exclusive-size; Usage then excludes them.
-	SharedUsage int64
-	Mli         uint64
-	Flag        rune
+	Parent fs.Item
+	Name   string
+	Size   int64
+	Usage  int64
+	Mli    uint64
+	// mtimeSec and mtimeNsec are the mtime, in seconds since the zero time
+	// and nanoseconds, so that a zero File has the zero time
+	mtimeSec  int64
+	mtimeNsec int32
+	Flag      rune
+	extra     *fileExtra
 }
+
+// fileExtra holds what only some files have.
+type fileExtra struct {
+	symlink string
+	// sharedUsage is the bytes shared with other files, measured only with
+	// --exclusive-size; Usage then excludes them.
+	sharedUsage int64
+}
+
+// zeroTimeUnix is the Unix time of the zero time.Time.
+const zeroTimeUnix = -62135596800
 
 // GetName returns name of dir
 func (f *File) GetName() string {
@@ -68,15 +82,93 @@ func (f *File) GetUsage() int64 {
 	return f.Usage
 }
 
-// GetMtime returns mtime of the file
+// GetMtime returns mtime of the file, in the local time zone, or the zero
+// time when it is not known
 func (f *File) GetMtime() time.Time {
-	return f.Mtime
+	if f.mtimeSec == 0 && f.mtimeNsec == 0 {
+		return time.Time{}
+	}
+	return time.Unix(f.mtimeSec+zeroTimeUnix, int64(f.mtimeNsec))
+}
+
+// SetMtime sets mtime of the file. Its time zone and monotonic clock reading
+// are not kept.
+func (f *File) SetMtime(mtime time.Time) {
+	key := mtimeKeyOf(mtime)
+	f.mtimeSec, f.mtimeNsec = key.sec, key.nsec
+}
+
+// mtimeKey is an mtime as a File keeps it, in seconds since the zero time
+// and nanoseconds, which order as the times do.
+type mtimeKey struct {
+	sec  int64
+	nsec int32
+}
+
+func mtimeKeyOf(t time.Time) mtimeKey {
+	if t.IsZero() {
+		return mtimeKey{}
+	}
+	return mtimeKey{sec: t.Unix() - zeroTimeUnix, nsec: int32(t.Nanosecond())}
+}
+
+func (f *File) mtimeKey() mtimeKey {
+	return mtimeKey{sec: f.mtimeSec, nsec: f.mtimeNsec}
+}
+
+// after reports whether k is later than other.
+func (k mtimeKey) after(other mtimeKey) bool {
+	return k.sec > other.sec || k.sec == other.sec && k.nsec > other.nsec
+}
+
+// GetSharedUsage returns the disk usage the file shares with other files,
+// measured only with exclusive size on; GetUsage then excludes it.
+func (f *File) GetSharedUsage() int64 {
+	if f.extra == nil {
+		return 0
+	}
+	return f.extra.sharedUsage
+}
+
+// SetSharedUsage sets the disk usage the file shares with other files.
+func (f *File) SetSharedUsage(usage int64) {
+	if usage == 0 && f.extra == nil {
+		return
+	}
+	f.extraFields().sharedUsage = usage
+}
+
+// SetSymlinkTarget sets the target of a symlink.
+func (f *File) SetSymlinkTarget(target string) {
+	if target == "" && f.extra == nil {
+		return
+	}
+	f.extraFields().symlink = target
+}
+
+// withMtime sets mtime of file, a literal, and returns it.
+func withMtime(file *File, mtime time.Time) *File {
+	file.SetMtime(mtime)
+	return file
+}
+
+// withSymlink sets the symlink target of file, a literal, and returns it.
+func withSymlink(file *File, target string) *File {
+	file.SetSymlinkTarget(target)
+	return file
+}
+
+func (f *File) extraFields() *fileExtra {
+	if f.extra == nil {
+		f.extra = &fileExtra{}
+	}
+	return f.extra
 }
 
 // GetType returns name type of item
 func (f *File) GetType() string {
 	if f.Flag == '@' {
-		if f.Symlink != "" {
+		if f.GetSymlinkTarget() != "" {
 			return "Symlink"
 		}
 		return "Other"
@@ -86,7 +178,10 @@ func (f *File) GetType() string {
 
 // GetSymlinkTarget returns the target of a symlink, or empty string
 func (f *File) GetSymlinkTarget() string {
-	return f.Symlink
+	if f.extra == nil {
+		return ""
+	}
+	return f.extra.symlink
 }
 
 // GetItemCount returns 1 for file
@@ -102,14 +197,15 @@ func (f *File) GetMultiLinkedInode() uint64 {
 // CreateFileItem creates a File from an os.FileInfo with correct platform-specific attributes
 func CreateFileItem(path string, info os.FileInfo) *File {
 	usage, link := fileStats(info, path)
-	return &File{
+	file := &File{
 		Name:  filepath.Base(path),
 		Size:  info.Size(),
 		Usage: usage,
-		Mtime: info.ModTime(),
 		Mli:   link.ino,
 		Flag:  getFlag(info),
 	}
+	file.SetMtime(info.ModTime())
+	return file
 }
 
 // itemStats returns 1 as count of items, apparent usage and real usage of
@@ -192,6 +288,9 @@ func aggregateDirEntries(
 	filteringFiles bool,
 ) (totals dirTotals, newMtime time.Time, newFlag rune) {
 	totals = dirTotals{itemCount: 1, entries: len(entries)}
+	// compared with the mtimes of files as they are kept, so that no
+	// time.Time is made for a file that is not the newest
+	latest := mtimeKeyOf(mtime)
 
 	for _, entry := range entries {
 		if f, ok := entry.(*File); ok {
@@ -203,8 +302,8 @@ func aggregateDirEntries(
 			totals.usage += usage
 			totals.itemCount++
 			totals.hasFiles = true
-			if f.Mtime.After(mtime) {
-				mtime = f.Mtime
+			if key := f.mtimeKey(); key.after(latest) {
+				latest, mtime = key, f.GetMtime()
 			}
 			if (f.Flag == '!' || f.Flag == '.') && flag != '!' {
 				flag = '.'
@@ -222,7 +321,7 @@ func aggregateDirEntries(
 		totals.itemCount += count
 
 		if entryMtime := entry.GetMtime(); entryMtime.After(mtime) {
-			mtime = entryMtime
+			latest, mtime = mtimeKeyOf(entryMtime), entryMtime
 		}
 
 		if !entry.IsDir() {
@@ -240,7 +339,8 @@ func aggregateDirEntries(
 	return totals, mtime, flag
 }
 
-// Dir struct
+// Dir is a directory of an analyzed tree. Like File, it is kept small: what
+// few directories have is kept apart.
 type Dir struct {
 	*File
 	BasePath  string
@@ -251,26 +351,32 @@ type Dir struct {
 	OwnUsage int64
 	// Dev is the device the directory and its files lie on, which tells
 	// hard-linked files on different filesystems apart.
-	Dev           uint64
-	statsFromJSON bool
+	Dev   uint64
+	extra *dirExtra
+}
+
+// dirExtra holds what only some directories have.
+type dirExtra struct {
 	// links is the index of the hard-linked files of the tree, kept by the
 	// directory topping the tree when its totals are computed
 	links *fs.HardLinks
+	// statsFromJSON is set for a directory read from an export, whose totals
+	// are the exported ones
+	statsFromJSON bool
+}
+
+func (f *Dir) extraFields() *dirExtra {
+	if f.extra == nil {
+		f.extra = &dirExtra{}
+	}
+	return f.extra
 }
 
 // snapshotDir returns a copy of the tree topped by source, which no one may
 // change meanwhile.
 func snapshotDir(source *Dir, parent fs.Item) *Dir {
 	snapshot := &Dir{
-		File: &File{
-			Mtime:  source.Mtime,
-			Parent: parent,
-			Name:   source.Name,
-			Size:   source.Size,
-			Usage:  source.Usage,
-			Mli:    source.Mli,
-			Flag:   source.Flag,
-		},
+		File:      snapshotFile(source.File, parent),
 		BasePath:  source.BasePath,
 		Files:     make(fs.Files, 0, len(source.Files)),
 		ItemCount: source.ItemCount,
@@ -332,8 +438,16 @@ func reparentSnapshotChildren(dir *Dir, parent fs.Item) {
 }
 
 func snapshotFile(source, parent fs.Item) *File {
+	if file, ok := source.(*File); ok {
+		snapshot := *file
+		snapshot.Parent = parent
+		if file.extra != nil {
+			extra := *file.extra
+			snapshot.extra = &extra
+		}
+		return &snapshot
+	}
 	snapshot := &File{
-		Mtime:  source.GetMtime(),
 		Parent: parent,
 		Name:   source.GetName(),
 		Size:   source.GetSize(),
@@ -341,10 +455,7 @@ func snapshotFile(source, parent fs.Item) *File {
 		Mli:    source.GetMultiLinkedInode(),
 		Flag:   source.GetFlag(),
 	}
-	if file, ok := source.(*File); ok {
-		snapshot.SharedUsage = file.SharedUsage
-		snapshot.Symlink = file.Symlink
-	}
+	snapshot.SetMtime(source.GetMtime())
 	return snapshot
 }
 
@@ -360,7 +471,7 @@ func (f *Dir) SetFlag(flag rune) {
 
 // SetStatsFromJSON marks directory statistics decoded from an export as authoritative.
 func (f *Dir) SetStatsFromJSON() {
-	f.statsFromJSON = true
+	f.extraFields().statsFromJSON = true
 }
 
 // HasEmptyDirPlaceholderStats reports whether this directory's stats are
@@ -427,19 +538,19 @@ func (f *Dir) itemStats(links *fs.HardLinks, filteringFiles bool) (itemCount, si
 func (f *Dir) UpdateStats(filteringFiles bool) *fs.HardLinks {
 	links := fs.NewHardLinks()
 	f.updateStats(links, filteringFiles)
-	f.links = links
+	f.extraFields().links = links
 	return links
 }
 
 // updateStats recursively updates size and item count
 func (f *Dir) updateStats(links *fs.HardLinks, filteringFiles bool) {
-	if f.statsFromJSON {
+	if f.extra != nil && f.extra.statsFromJSON {
 		return
 	}
 
-	totals, mtime, flag := aggregateDirEntries(f.Files, f.Mtime, f.Flag, f.Dev, links, filteringFiles)
+	totals, mtime, flag := aggregateDirEntries(f.Files, f.GetMtime(), f.Flag, f.Dev, links, filteringFiles)
 
-	f.Mtime = mtime
+	f.SetMtime(mtime)
 	f.Flag = flag
 	totals.ownUsage = f.OwnUsage
 	f.ItemCount, f.Size, f.Usage = resolveDirStats(totals, filteringFiles)
@@ -464,7 +575,10 @@ func (f *Dir) adjustStats(itemCount, size, usage int64) {
 // hardLinks returns the index of the hard-linked files kept by the directory,
 // if it topped a tree whose totals were computed.
 func (f *Dir) hardLinks() *fs.HardLinks {
-	return f.links
+	if f.extra == nil {
+		return nil
+	}
+	return f.extra.links
 }
 
 // device returns the device the directory lies on.

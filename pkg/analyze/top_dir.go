@@ -70,14 +70,13 @@ func (d *SimpleDir) GetMultiLinkedInode() uint64 { return 0 }
 // export.
 func (d *SimpleDir) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttributes) error {
 	dir := &Dir{
-		File: &File{
+		File: withMtime(&File{
 			Name:   d.Name,
-			Mtime:  d.Mtime,
 			Flag:   d.Flag,
 			Size:   d.Size,
 			Usage:  d.Usage,
 			Parent: d.parent,
-		},
+		}, d.Mtime),
 		BasePath:  d.BasePath,
 		ItemCount: d.ItemCount,
 		OwnUsage:  d.OwnUsage,
@@ -137,15 +136,13 @@ func (d *SimpleDir) GetFiles(sortBy fs.SortBy, order fs.SortOrder) iter.Seq[fs.I
 func (d *SimpleDir) entries(parent fs.Item) fs.Files {
 	entries := make(fs.Files, 0, len(d.Files))
 	for _, file := range d.Files {
-		f := &File{
-			Name:    file.Name,
-			Mtime:   file.Mtime,
-			Flag:    file.Flag,
-			Size:    file.Size,
-			Usage:   file.Usage,
-			Parent:  parent,
-			Symlink: file.Symlink,
-		}
+		f := withSymlink(withMtime(&File{
+			Name:   file.Name,
+			Flag:   file.Flag,
+			Size:   file.Size,
+			Usage:  file.Usage,
+			Parent: parent,
+		}, file.Mtime), file.Symlink)
 
 		if file.IsDir {
 			entries = append(entries, &Dir{

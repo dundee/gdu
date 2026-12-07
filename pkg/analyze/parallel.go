@@ -79,7 +79,8 @@ func (s *treeSink) readDir(dir *Dir, path string, err error, entries int) {
 	defer lock.Unlock()
 	dir.Flag = getDirFlag(err, entries)
 	dir.Files = make(fs.Files, 0, entries)
-	dir.Mtime, dir.OwnUsage, dir.Dev = mtime, ownUsage, dev
+	dir.OwnUsage, dir.Dev = ownUsage, dev
+	dir.SetMtime(mtime)
 }
 
 func (*treeSink) resolveOptions(*Dir) resolveOptions {

@@ -146,23 +146,24 @@ func (f *StoredDir) load() error {
 			files = append(files, newStoredDir(f.storage, filepath.Join(path, entry.Name), f))
 			continue
 		}
-		files = append(files, &File{
-			Name:        entry.Name,
-			Flag:        entry.Flag,
-			Size:        entry.Size,
-			Usage:       entry.Usage,
-			SharedUsage: entry.SharedUsage,
-			Mtime:       entry.Mtime,
-			Mli:         entry.Mli,
-			Symlink:     entry.Symlink,
-			Parent:      f,
-		})
+		file := &File{
+			Name:   entry.Name,
+			Flag:   entry.Flag,
+			Size:   entry.Size,
+			Usage:  entry.Usage,
+			Mli:    entry.Mli,
+			Parent: f,
+		}
+		file.SetMtime(entry.Mtime)
+		file.SetSharedUsage(entry.SharedUsage)
+		file.SetSymlinkTarget(entry.Symlink)
+		files = append(files, file)
 	}
 
 	f.Flag = record.Flag
 	f.Size, f.Usage, f.OwnUsage, f.ItemCount = record.Size, record.Usage, record.OwnUsage, record.ItemCount
 	f.Dev = record.Dev
-	f.Mtime = record.Mtime
+	f.SetMtime(record.Mtime)
 	f.Files = files
 	f.kind = record.Type
 	f.loaded = true
@@ -209,7 +210,7 @@ func (f *StoredDir) record() *storedRecord {
 		OwnUsage:  f.OwnUsage,
 		ItemCount: f.ItemCount,
 		Dev:       f.Dev,
-		Mtime:     f.Mtime,
+		Mtime:     f.GetMtime(),
 		Entries:   make([]storedEntry, 0, len(f.Files)),
 	}
 	for _, file := range f.Files {
@@ -233,7 +234,7 @@ func entryOf(file fs.Item) storedEntry {
 		Mli:   file.GetMultiLinkedInode(),
 	}
 	if f, ok := file.(*File); ok {
-		entry.SharedUsage = f.SharedUsage
+		entry.SharedUsage = f.GetSharedUsage()
 	}
 	if symlink, ok := file.(fs.SymlinkItem); ok {
 		entry.Symlink = symlink.GetSymlinkTarget()
@@ -301,7 +302,7 @@ func (f *StoredDir) itemStats(links *fs.HardLinks, filteringFiles bool) (itemCou
 func (f *StoredDir) UpdateStats(filteringFiles bool) *fs.HardLinks {
 	links := fs.NewHardLinks()
 	f.updateStats(links, filteringFiles)
-	f.links = links
+	f.extraFields().links = links
 	return links
 }
 
@@ -318,10 +319,11 @@ func (f *StoredDir) updateStats(links *fs.HardLinks, filteringFiles bool) {
 		}
 		copied.updateStats(links, filteringFiles)
 
-		mtime, flag := copied.Mtime, copied.Flag
+		mtime, flag := copied.GetMtime(), copied.Flag
 		itemCount, size, usage, ownUsage := copied.ItemCount, copied.Size, copied.Usage, copied.OwnUsage
 
-		f.Mtime, f.Flag = mtime, flag
+		f.SetMtime(mtime)
+		f.Flag = flag
 		f.ItemCount, f.Size, f.Usage, f.OwnUsage = itemCount, size, usage, ownUsage
 		return
 	}
@@ -341,13 +343,13 @@ func (f *StoredDir) updateStats(links *fs.HardLinks, filteringFiles bool) {
 		}
 	}
 
-	curMtime := f.Mtime
+	curMtime := f.GetMtime()
 	curFlag := f.Flag
 	dev := f.Dev
 
 	totals, mtime, flag := aggregateDirEntries(f.Files, curMtime, curFlag, dev, links, filteringFiles)
 
-	f.Mtime = mtime
+	f.SetMtime(mtime)
 	f.Flag = flag
 	totals.ownUsage = f.OwnUsage
 	f.ItemCount, f.Size, f.Usage = resolveDirStats(totals, filteringFiles)

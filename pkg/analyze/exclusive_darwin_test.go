@@ -286,7 +286,7 @@ func TestEveryAnalyzerReportsExclusiveSizeOfClones(t *testing.T) {
 			}
 			for child := range root.GetFiles(fs.SortByName, fs.SortAsc) {
 				if file, ok := child.(*File); ok {
-					assert.GreaterOrEqual(t, file.SharedUsage, int64(size), "shared bytes of %s", child.GetName())
+					assert.GreaterOrEqual(t, file.GetSharedUsage(), int64(size), "shared bytes of %s", child.GetName())
 				}
 			}
 		})

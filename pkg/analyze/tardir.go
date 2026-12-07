@@ -150,13 +150,12 @@ func readTarFile(ctx context.Context, tarPath string, info os.FileInfo) (*TarDir
 
 	tarDir := &TarDir{
 		Dir: &Dir{
-			File: &File{
+			File: withMtime(&File{
 				Name:  filepath.Base(tarPath),
 				Flag:  'T',
 				Size:  info.Size(),
 				Usage: info.Size(),
-				Mtime: info.ModTime(),
-			},
+			}, info.ModTime()),
 			ItemCount: 1,
 			Files:     make(fs.Files, 0),
 		},
@@ -189,7 +188,7 @@ func readTarFile(ctx context.Context, tarPath string, info os.FileInfo) (*TarDir
 		switch header.Typeflag {
 		case tar.TypeDir:
 			ensureTarDirExists(dirMap, name, tarPath, tarDir)
-			dirMap[name].Mtime = header.ModTime
+			dirMap[name].SetMtime(header.ModTime)
 
 		case tar.TypeReg, tar.TypeLink, tar.TypeSymlink:
 			dirPath := path.Dir(name)
@@ -201,14 +200,13 @@ func readTarFile(ctx context.Context, tarPath string, info os.FileInfo) (*TarDir
 			parentDir := dirMap[dirPath]
 
 			tarFile := &TarFile{
-				File: &File{
+				File: withMtime(&File{
 					Name:   path.Base(name),
 					Flag:   ' ',
 					Size:   header.Size,
 					Usage:  header.Size,
-					Mtime:  header.ModTime,
 					Parent: parentDir,
-				},
+				}, header.ModTime),
 				tarPath:   tarPath,
 				inTarPath: name,
 			}
@@ -246,12 +244,11 @@ func ensureTarDirExists(dirMap map[string]*TarDir, dirPath, tarPath string, root
 
 	newDir := &TarDir{
 		Dir: &Dir{
-			File: &File{
+			File: withMtime(&File{
 				Name:   path.Base(dirPath),
 				Flag:   'T',
-				Mtime:  rootDir.Mtime,
 				Parent: parent,
-			},
+			}, rootDir.GetMtime()),
 			ItemCount: 1,
 			Files:     make(fs.Files, 0),
 		},
