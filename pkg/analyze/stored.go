@@ -6,7 +6,6 @@ import (
 	"iter"
 	"log/slog"
 	"path/filepath"
-	"slices"
 	"sync"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
@@ -47,8 +46,9 @@ func (a *StoredAnalyzer) LoadAnalysis(path string) (Node, error) {
 }
 
 // AnalyzeDir scans path into the database, replacing its analysis, as
-// Database says. The analysis is stored once UpdateStats has computed and
-// stored the totals of the returned tree.
+// Database says. The totals are stored as the scan goes, but for the files
+// with several hard links, which UpdateStats counts: the analysis is stored
+// once it has.
 func (a *StoredAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Options) Node {
 	s := a.begin(ctx, opts)
 
@@ -57,10 +57,13 @@ func (a *StoredAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Optio
 		slog.Warn("recording the analysis", "path", path, "err", err)
 		a.storage.failed.Store(true)
 	}
-	root := walkTree[*StoredDir](&a.BaseAnalyzer, s, &storedSink{a: a}, path, true)
-	if root == nil {
+	sink := &storedSink{a: a, scan: s}
+	scanned := walkTree[*storedScanDir](&a.BaseAnalyzer, s, sink, path, true)
+	if scanned == nil {
 		return nil
 	}
+	root := scanned.dir
+	root.scanned = &scannedTotals{filteringFiles: s.filteringFiles(), links: sink.links}
 	stopped := s.isCancelled()
 	root.stored = func() {
 		if err := endAnalysis(a.storage, storedFormat, path, stopped, a.storage.failed.Load()); err != nil {
@@ -68,127 +71,6 @@ func (a *StoredAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Optio
 		}
 	}
 	return root
-}
-
-// storedSink stores each directory of a scan as soon as its entries are
-// known. The scanned root is returned with its entries; the directories
-// below it are left to be loaded from the database when needed.
-type storedSink struct {
-	a       *StoredAnalyzer
-	root    *StoredDir
-	pruneMu sync.Mutex
-}
-
-func (s *storedSink) openDir(parent *StoredDir, path string, root bool) (*StoredDir, bool) {
-	if !root {
-		parent.Dir.AddFile(newStoredDir(s.a.storage, path, parent))
-	}
-	dir := newStoredDir(s.a.storage, path, nil)
-	dir.loaded = true
-	dir.ItemCount = 1
-	if root {
-		s.root = dir
-	}
-	return dir, true
-}
-
-func (*storedSink) readDir(dir *StoredDir, path string, err error, entries int) {
-	dir.Flag = getDirFlag(err, entries)
-	dir.Files = make(fs.Files, 0, entries)
-	dir.Mtime, dir.OwnUsage, dir.Dev = dirStats(path)
-}
-
-func (*storedSink) resolveOptions(*StoredDir) resolveOptions {
-	return resolveOptions{browseArchives: true}
-}
-
-func (s *storedSink) addFile(dir *StoredDir, entry *fileEntry) int64 {
-	if entry.archive != nil {
-		path := filepath.Join(dir.GetPath(), entry.name)
-		s.a.storeArchive(entry.archive, path)
-		dir.Dir.AddFile(newStoredDir(s.a.storage, path, dir))
-		return entry.archive.GetUsage()
-	}
-	file := entry.item(dir)
-	dir.Dir.AddFile(file)
-	return file.GetUsage()
-}
-
-func (*storedSink) fileError(dir *StoredDir) {
-	dir.SetFlag('!')
-}
-
-func (s *storedSink) entriesDone(dir *StoredDir) {
-	if err := s.a.storage.storeRecord(dir.GetPath(), dir.record()); err != nil {
-		slog.Warn("storing directory", "path", dir.GetPath(), "err", err)
-	}
-	if dir != s.root {
-		// stored, and loaded again from the database when needed
-		dir.Files = nil
-	}
-}
-
-func (*storedSink) closeDir(*StoredDir) {}
-
-func (*storedSink) addDir(_, _ *StoredDir) {}
-
-func (s *storedSink) discardDir(parent, child *StoredDir) {
-	s.pruneMu.Lock()
-	defer s.pruneMu.Unlock()
-
-	// The scanned root stays loaded and has an in-memory placeholder for each
-	// child. Nested directories have already released their entries, so update
-	// their persisted parent record as well.
-	for _, entry := range parent.Files {
-		if entry.IsDir() && entry.GetName() == child.GetName() {
-			parent.Files = parent.Files.Remove(entry)
-			break
-		}
-	}
-
-	record, err := s.a.storage.loadRecord(parent.GetPath())
-	if err != nil {
-		slog.Warn("loading directory to remove filtered child", "path", parent.GetPath(), "err", err)
-		s.a.storage.failed.Store(true)
-		return
-	}
-	record.Entries = slices.DeleteFunc(record.Entries, func(entry storedEntry) bool {
-		return entry.Dir && entry.Name == child.GetName()
-	})
-	if err := s.a.storage.storeRecord(parent.GetPath(), record); err != nil {
-		slog.Warn("storing directory without filtered child", "path", parent.GetPath(), "err", err)
-	}
-}
-
-// storeArchive stores the directories of a browsed archive lying at path, so
-// that they load like any other stored directory.
-func (a *StoredAnalyzer) storeArchive(dir fs.Item, path string) {
-	record := &storedRecord{
-		Type:      dir.GetType(),
-		Flag:      dir.GetFlag(),
-		Size:      dir.GetSize(),
-		Usage:     dir.GetUsage(),
-		ItemCount: dir.GetItemCount(),
-		Mtime:     dir.GetMtime(),
-	}
-	for entry := range dir.GetFiles(fs.SortByName, fs.SortAsc) {
-		name := entry.GetName()
-		// names inside an archive are whatever its author chose; joined to the
-		// archive path, "..", "/" or "a/b" would name another record
-		if !isPathElement(name) {
-			slog.Warn("skipping archive entry", "name", name, "archive", path)
-			continue
-		}
-		if entry.IsDir() {
-			record.Entries = append(record.Entries, storedEntry{Name: name, Dir: true})
-			a.storeArchive(entry, filepath.Join(path, name))
-			continue
-		}
-		record.Entries = append(record.Entries, entryOf(entry))
-	}
-	if err := a.storage.storeRecord(path, record); err != nil {
-		slog.Warn("storing archive directory", "path", path, "err", err)
-	}
 }
 
 // StoredDir is a directory of an analysis kept in the database (--db x.badger).
@@ -210,6 +92,9 @@ type StoredDir struct {
 	// stored, set on the root of a scan, records that the analysis is
 	// stored once its totals are
 	stored func()
+	// scanned, set on the root of a scan, tells what its stored totals
+	// leave for UpdateStats to count
+	scanned *scannedTotals
 }
 
 func newStoredDir(storage records, path string, parent fs.Item) *StoredDir {
@@ -447,6 +332,15 @@ func (f *StoredDir) updateStats(links *fs.HardLinks, filteringFiles bool) {
 		return
 	}
 
+	if scanned := f.scanned; scanned != nil {
+		f.scanned = nil
+		if scanned.filteringFiles == filteringFiles {
+			f.countScannedLinks(scanned.links, links)
+			f.finishStored()
+			return
+		}
+	}
+
 	curMtime := f.Mtime
 	curFlag := f.Flag
 	dev := f.Dev
@@ -458,7 +352,11 @@ func (f *StoredDir) updateStats(links *fs.HardLinks, filteringFiles bool) {
 	totals.ownUsage = f.OwnUsage
 	f.ItemCount, f.Size, f.Usage = resolveDirStats(totals, filteringFiles)
 	f.store()
+	f.finishStored()
+}
 
+// finishStored records, on the root of a scan, that its analysis is stored.
+func (f *StoredDir) finishStored() {
 	if f.stored != nil {
 		f.stored()
 		f.stored = nil
