@@ -25,8 +25,8 @@ type SqliteStorage struct {
 	// conn is the connection of the bulk insert, which tx runs on
 	conn *sql.Conn
 	tx   *sql.Tx
-	// rowStmt inserts a row of a scan in tx
-	rowStmt *sql.Stmt
+	// batchStmt inserts sqliteBatchRows rows of a scan in tx
+	batchStmt *sql.Stmt
 }
 
 // newSqliteStorage returns the storage in the SQLite database db, creating
@@ -121,7 +121,7 @@ func (s *SqliteStorage) BeginBulkInsert() error {
 		closeBulkConn(conn)
 		return err
 	}
-	rowStmt, err := tx.Prepare(insertRowsQuery(1))
+	batchStmt, err := tx.Prepare(insertRowsQuery(sqliteBatchRows))
 	if err != nil {
 		rollbackBulkInsert(conn, tx)
 		return err
@@ -129,7 +129,7 @@ func (s *SqliteStorage) BeginBulkInsert() error {
 
 	s.conn = conn
 	s.tx = tx
-	s.rowStmt = rowStmt
+	s.batchStmt = batchStmt
 	return nil
 }
 
@@ -153,9 +153,9 @@ func (s *SqliteStorage) EndBulkInsert() error {
 	s.m.Lock()
 	defer s.m.Unlock()
 
-	if s.rowStmt != nil {
-		s.rowStmt.Close()
-		s.rowStmt = nil
+	if s.batchStmt != nil {
+		s.batchStmt.Close()
+		s.batchStmt = nil
 	}
 	var err error
 	if s.tx != nil {
@@ -285,6 +285,10 @@ type sqliteRow struct {
 // sqliteRowColumns is the number of columns a sqliteRow fills.
 const sqliteRowColumns = 10
 
+// sqliteBatchRows is the number of rows a scan inserts in one statement. Its
+// parameters stay far below SQLite's limit of 32766 per statement.
+const sqliteBatchRows = 128
+
 // insertRowsQuery returns the statement inserting n rows.
 func insertRowsQuery(n int) string {
 	var b strings.Builder
@@ -309,23 +313,28 @@ func (r *sqliteRow) appendArgs(args []any) []any {
 	)
 }
 
-// insertRows inserts the rows of a scan, in the bulk insert transaction when
-// one is open.
+// insertRows inserts the rows of a scan, sqliteBatchRows in a statement, in
+// the bulk insert transaction when one is open.
 func (s *SqliteStorage) insertRows(rows []sqliteRow) error {
 	s.m.Lock()
 	defer s.m.Unlock()
-	args := make([]any, 0, sqliteRowColumns)
-	for i := range rows {
-		args = rows[i].appendArgs(args[:0])
+	args := make([]any, 0, sqliteRowColumns*min(len(rows), sqliteBatchRows))
+	for len(rows) > 0 {
+		n := min(len(rows), sqliteBatchRows)
+		args = args[:0]
+		for i := range rows[:n] {
+			args = rows[i].appendArgs(args)
+		}
 		var err error
-		if s.rowStmt != nil {
-			_, err = s.rowStmt.Exec(args...)
+		if n == sqliteBatchRows && s.batchStmt != nil {
+			_, err = s.batchStmt.Exec(args...)
 		} else {
-			_, err = s.db.Exec(insertRowsQuery(1), args...)
+			_, err = s.execer().Exec(insertRowsQuery(n), args...)
 		}
 		if err != nil {
 			return err
 		}
+		rows = rows[n:]
 	}
 	return nil
 }
@@ -945,22 +954,72 @@ func (i *SqliteItem) subtractAncestorStats(size, usage, itemCount int64) {
 // SqliteAnalyzer implements Analyzer using SQLite storage
 type SqliteAnalyzer struct {
 	BaseAnalyzer
-	storage   *SqliteStorage
-	dbWriteMu sync.Mutex
+	storage *SqliteStorage
 	// failed is set when a write of the scan fails
 	failed atomic.Bool
 }
 
-// storeRows inserts rows of the scan. The goroutines walking the scan call
-// it concurrently, and the bulk insert transaction is not safe for that.
-func (a *SqliteAnalyzer) storeRows(rows []sqliteRow) {
+// sqliteWriter inserts the rows of a scan from a goroutine of its own, many in
+// a statement. The goroutines walking the scan hand it their rows and go on,
+// rather than waiting for one another to insert theirs: the bulk insert
+// transaction takes one statement at a time.
+type sqliteWriter struct {
+	storage *SqliteStorage
+	// failed is set when inserting rows fails
+	failed *atomic.Bool
+	rows   chan []sqliteRow
+	done   chan struct{}
+}
+
+// sqliteWriterQueue is the number of handed rows the writer may be behind
+// with before the goroutines handing it more wait.
+const sqliteWriterQueue = 256
+
+func startSqliteWriter(storage *SqliteStorage, failed *atomic.Bool) *sqliteWriter {
+	w := &sqliteWriter{
+		storage: storage,
+		failed:  failed,
+		rows:    make(chan []sqliteRow, sqliteWriterQueue),
+		done:    make(chan struct{}),
+	}
+	go w.run()
+	return w
+}
+
+// write hands rows to the writer, which owns them from then on.
+func (w *sqliteWriter) write(rows []sqliteRow) {
+	if len(rows) > 0 {
+		w.rows <- rows
+	}
+}
+
+// close inserts the rows handed to the writer and not inserted yet, and
+// stops it.
+func (w *sqliteWriter) close() {
+	close(w.rows)
+	<-w.done
+}
+
+func (w *sqliteWriter) run() {
+	defer close(w.done)
+	pending := make([]sqliteRow, 0, 2*sqliteBatchRows)
+	for rows := range w.rows {
+		pending = append(pending, rows...)
+		if len(pending) >= sqliteBatchRows {
+			full := len(pending) / sqliteBatchRows * sqliteBatchRows
+			w.insert(pending[:full])
+			pending = append(pending[:0], pending[full:]...)
+		}
+	}
+	w.insert(pending)
+}
+
+func (w *sqliteWriter) insert(rows []sqliteRow) {
 	if len(rows) == 0 {
 		return
 	}
-	a.dbWriteMu.Lock()
-	defer a.dbWriteMu.Unlock()
-	if err := a.storage.insertRows(rows); err != nil {
-		a.failed.Store(true)
+	if err := w.storage.insertRows(rows); err != nil {
+		w.failed.Store(true)
 		slog.Warn("storing items", "parent", rows[0].parentID, "err", err)
 	}
 }
@@ -1029,12 +1088,14 @@ func (a *SqliteAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Optio
 		a.failed.Store(true)
 	}
 
-	root := walkTree[*sqliteDir](&a.BaseAnalyzer, s, &sqliteSink{a: a, scan: s}, path, true)
+	writer := startSqliteWriter(a.storage, &a.failed)
+	root := walkTree[*sqliteDir](&a.BaseAnalyzer, s, &sqliteSink{a: a, scan: s, writer: writer}, path, true)
 	if root != nil {
 		// a directory is stored when it is added to its parent, and the
 		// scanned root has none
-		a.storeRows([]sqliteRow{root.row()})
+		writer.write([]sqliteRow{root.row()})
 	}
+	writer.close()
 
 	// Commit bulk insert transaction
 	if err := a.storage.EndBulkInsert(); err != nil {
@@ -1086,8 +1147,9 @@ func (d *sqliteDir) row() sqliteRow {
 // inserted only once its totals are known, when it is added to its parent.
 // A directory the scan leaves out is then never inserted.
 type sqliteSink struct {
-	a    *SqliteAnalyzer
-	scan *scan
+	a      *SqliteAnalyzer
+	scan   *scan
+	writer *sqliteWriter
 	// lastID is the id of the row numbered last; ids start at 1
 	lastID atomic.Int64
 }
@@ -1159,7 +1221,7 @@ func (*sqliteSink) fileError(dir *sqliteDir) {
 }
 
 func (s *sqliteSink) entriesDone(dir *sqliteDir) {
-	s.a.storeRows(dir.rows)
+	s.writer.write(dir.rows)
 	dir.rows = nil
 }
 
@@ -1185,7 +1247,7 @@ func (s *sqliteSink) closeDir(dir *sqliteDir) {
 func (s *sqliteSink) addDir(parent, child *sqliteDir) {
 	item := child.item
 	parent.totals.addEntry(item.itemCount, item.size, item.usage, item.mtime, item.flag, true)
-	s.a.storeRows([]sqliteRow{child.row()})
+	s.writer.write([]sqliteRow{child.row()})
 }
 
 // discardDir leaves out child, which holds no file the scan counts nor an
