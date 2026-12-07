@@ -376,3 +376,40 @@ func withSharedUsage(file *File, usage int64) *File {
 	file.SetSharedUsage(usage)
 	return file
 }
+
+// A File keeps the instant of its mtime, and tells an unset mtime apart from
+// any time, the Unix epoch included.
+func TestFileMtimeRoundTrip(t *testing.T) {
+	for _, mtime := range []time.Time{
+		{},
+		time.Unix(0, 0),
+		time.Unix(-1, 999_999_999),
+		time.Date(1, 1, 1, 0, 0, 0, 1, time.UTC),
+		time.Date(1900, 2, 3, 4, 5, 6, 7, time.UTC),
+		time.Date(2024, 5, 6, 7, 8, 9, 123456789, time.FixedZone("x", 3600)),
+		time.Date(9999, 12, 31, 23, 59, 59, 999_999_999, time.UTC),
+	} {
+		f := &File{}
+		f.SetMtime(mtime)
+		got := f.GetMtime()
+		assert.True(t, got.Equal(mtime), "%v != %v", got, mtime)
+		assert.Equal(t, mtime.IsZero(), got.IsZero(), mtime)
+	}
+}
+
+func TestMtimeKeyOrdersAsTimes(t *testing.T) {
+	times := []time.Time{
+		{},
+		time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC),
+		time.Unix(-1, 999_999_999),
+		time.Unix(0, 0),
+		time.Unix(0, 1),
+		time.Unix(1, 0),
+		time.Date(2024, 5, 6, 7, 8, 9, 123456789, time.UTC),
+	}
+	for _, a := range times {
+		for _, b := range times {
+			assert.Equal(t, a.After(b), mtimeKeyOf(a).after(mtimeKeyOf(b)), "%v after %v", a, b)
+		}
+	}
+}

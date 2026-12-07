@@ -94,11 +94,31 @@ func (f *File) GetMtime() time.Time {
 // SetMtime sets mtime of the file. Its time zone and monotonic clock reading
 // are not kept.
 func (f *File) SetMtime(mtime time.Time) {
-	if mtime.IsZero() {
-		f.mtimeSec, f.mtimeNsec = 0, 0
-		return
+	key := mtimeKeyOf(mtime)
+	f.mtimeSec, f.mtimeNsec = key.sec, key.nsec
+}
+
+// mtimeKey is an mtime as a File keeps it, in seconds since the zero time
+// and nanoseconds, which order as the times do.
+type mtimeKey struct {
+	sec  int64
+	nsec int32
+}
+
+func mtimeKeyOf(t time.Time) mtimeKey {
+	if t.IsZero() {
+		return mtimeKey{}
 	}
-	f.mtimeSec, f.mtimeNsec = mtime.Unix()-zeroTimeUnix, int32(mtime.Nanosecond())
+	return mtimeKey{sec: t.Unix() - zeroTimeUnix, nsec: int32(t.Nanosecond())}
+}
+
+func (f *File) mtimeKey() mtimeKey {
+	return mtimeKey{sec: f.mtimeSec, nsec: f.mtimeNsec}
+}
+
+// after reports whether k is later than other.
+func (k mtimeKey) after(other mtimeKey) bool {
+	return k.sec > other.sec || k.sec == other.sec && k.nsec > other.nsec
 }
 
 // GetSharedUsage returns the disk usage the file shares with other files,
@@ -268,6 +288,9 @@ func aggregateDirEntries(
 	filteringFiles bool,
 ) (totals dirTotals, newMtime time.Time, newFlag rune) {
 	totals = dirTotals{itemCount: 1, entries: len(entries)}
+	// compared with the mtimes of files as they are kept, so that no
+	// time.Time is made for a file that is not the newest
+	latest := mtimeKeyOf(mtime)
 
 	for _, entry := range entries {
 		if f, ok := entry.(*File); ok {
@@ -279,8 +302,8 @@ func aggregateDirEntries(
 			totals.usage += usage
 			totals.itemCount++
 			totals.hasFiles = true
-			if fileMtime := f.GetMtime(); fileMtime.After(mtime) {
-				mtime = fileMtime
+			if key := f.mtimeKey(); key.after(latest) {
+				latest, mtime = key, f.GetMtime()
 			}
 			if (f.Flag == '!' || f.Flag == '.') && flag != '!' {
 				flag = '.'
@@ -298,7 +321,7 @@ func aggregateDirEntries(
 		totals.itemCount += count
 
 		if entryMtime := entry.GetMtime(); entryMtime.After(mtime) {
-			mtime = entryMtime
+			latest, mtime = mtimeKeyOf(entryMtime), entryMtime
 		}
 
 		if !entry.IsDir() {
