@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -22,10 +23,10 @@ type SqliteStorage struct {
 	db *sql.DB
 	m  sync.RWMutex
 	// conn is the connection of the bulk insert, which tx runs on
-	conn       *sql.Conn
-	tx         *sql.Tx
-	insertStmt *sql.Stmt
-	updateStmt *sql.Stmt
+	conn *sql.Conn
+	tx   *sql.Tx
+	// rowStmt inserts a row of a scan in tx
+	rowStmt *sql.Stmt
 }
 
 // newSqliteStorage returns the storage in the SQLite database db, creating
@@ -120,30 +121,15 @@ func (s *SqliteStorage) BeginBulkInsert() error {
 		closeBulkConn(conn)
 		return err
 	}
-	insertStmt, err := tx.Prepare(
-		`INSERT INTO items (parent_id, name, is_dir, size, usage, mtime, item_count, mli, flag)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-	)
+	rowStmt, err := tx.Prepare(insertRowsQuery(1))
 	if err != nil {
-		rollbackBulkInsert(conn, tx)
-		return err
-	}
-
-	updateStmt, err := tx.Prepare(
-		`UPDATE items SET size = ?, usage = ?, item_count = ?, mtime = ?, flag = ? WHERE id = ?`,
-	)
-	if err != nil {
-		if closeErr := insertStmt.Close(); closeErr != nil {
-			slog.Error("closing insert statement", "err", closeErr)
-		}
 		rollbackBulkInsert(conn, tx)
 		return err
 	}
 
 	s.conn = conn
 	s.tx = tx
-	s.insertStmt = insertStmt
-	s.updateStmt = updateStmt
+	s.rowStmt = rowStmt
 	return nil
 }
 
@@ -167,13 +153,9 @@ func (s *SqliteStorage) EndBulkInsert() error {
 	s.m.Lock()
 	defer s.m.Unlock()
 
-	if s.insertStmt != nil {
-		s.insertStmt.Close()
-		s.insertStmt = nil
-	}
-	if s.updateStmt != nil {
-		s.updateStmt.Close()
-		s.updateStmt = nil
+	if s.rowStmt != nil {
+		s.rowStmt.Close()
+		s.rowStmt = nil
 	}
 	var err error
 	if s.tx != nil {
@@ -234,53 +216,118 @@ func (s *SqliteStorage) GetRootItem() (*SqliteItem, error) {
 	return item, nil
 }
 
+// execer runs statements in the bulk insert transaction when one is open,
+// and on the database otherwise.
+type execer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
 // InsertItem inserts a file/directory item into the database
 func (s *SqliteStorage) InsertItem(
 	parentID *int64, name string, isDir bool, size, usage int64, mtime time.Time, itemCount int64, mli uint64, flag rune,
 ) (int64, error) {
-	isDirInt := 0
-	if isDir {
-		isDirInt = 1
-	}
-
-	var result sql.Result
-	var err error
-
-	// Use prepared statement if in bulk mode, otherwise use direct exec
-	if s.insertStmt != nil {
-		result, err = s.insertStmt.Exec(parentID, name, isDirInt, size, usage, mtime.Unix(), itemCount, mli, string(flag))
-	} else {
-		s.m.Lock()
-		result, err = s.db.Exec(
-			`INSERT INTO items (parent_id, name, is_dir, size, usage, mtime, item_count, mli, flag)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			parentID, name, isDirInt, size, usage, mtime.Unix(), itemCount, mli, string(flag),
-		)
-		s.m.Unlock()
-	}
+	s.m.Lock()
+	defer s.m.Unlock()
+	result, err := s.execer().Exec(
+		`INSERT INTO items (parent_id, name, is_dir, size, usage, mtime, item_count, mli, flag)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		parentID, name, boolInt(isDir), size, usage, mtime.Unix(), itemCount, mli, string(flag),
+	)
 	if err != nil {
 		return 0, err
 	}
-
 	return result.LastInsertId()
 }
 
 // UpdateItem updates an existing item's stats
 func (s *SqliteStorage) UpdateItem(id, size, usage, itemCount int64, mtime time.Time, flag rune) error {
-	var err error
-
-	// Use prepared statement if in bulk mode, otherwise use direct exec
-	if s.updateStmt != nil {
-		_, err = s.updateStmt.Exec(size, usage, itemCount, mtime.Unix(), string(flag), id)
-	} else {
-		s.m.Lock()
-		_, err = s.db.Exec(
-			`UPDATE items SET size = ?, usage = ?, item_count = ?, mtime = ?, flag = ? WHERE id = ?`,
-			size, usage, itemCount, mtime.Unix(), string(flag), id,
-		)
-		s.m.Unlock()
-	}
+	s.m.Lock()
+	defer s.m.Unlock()
+	_, err := s.execer().Exec(
+		`UPDATE items SET size = ?, usage = ?, item_count = ?, mtime = ?, flag = ? WHERE id = ?`,
+		size, usage, itemCount, mtime.Unix(), string(flag), id,
+	)
 	return err
+}
+
+// execer returns the bulk insert transaction when one is open, and the
+// database otherwise. The caller holds s.m.
+func (s *SqliteStorage) execer() execer {
+	if s.tx != nil {
+		return s.tx
+	}
+	return s.db
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// sqliteRow is a row of the items table written by a scan, which gives every
+// row its id.
+type sqliteRow struct {
+	id int64
+	// parentID is 0 for the scanned root, which has no parent
+	parentID  int64
+	name      string
+	isDir     bool
+	size      int64
+	usage     int64
+	mtime     time.Time
+	itemCount int64
+	mli       uint64
+	flag      rune
+}
+
+// sqliteRowColumns is the number of columns a sqliteRow fills.
+const sqliteRowColumns = 10
+
+// insertRowsQuery returns the statement inserting n rows.
+func insertRowsQuery(n int) string {
+	var b strings.Builder
+	b.WriteString(`INSERT INTO items (id, parent_id, name, is_dir, size, usage, mtime, item_count, mli, flag) VALUES `)
+	for i := range n {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(`(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	}
+	return b.String()
+}
+
+// appendArgs appends the values of the columns of the row to args.
+func (r *sqliteRow) appendArgs(args []any) []any {
+	var parentID any
+	if r.parentID != 0 {
+		parentID = r.parentID
+	}
+	return append(args,
+		r.id, parentID, r.name, boolInt(r.isDir), r.size, r.usage, r.mtime.Unix(), r.itemCount, r.mli, string(r.flag),
+	)
+}
+
+// insertRows inserts the rows of a scan, in the bulk insert transaction when
+// one is open.
+func (s *SqliteStorage) insertRows(rows []sqliteRow) error {
+	s.m.Lock()
+	defer s.m.Unlock()
+	args := make([]any, 0, sqliteRowColumns)
+	for i := range rows {
+		args = rows[i].appendArgs(args[:0])
+		var err error
+		if s.rowStmt != nil {
+			_, err = s.rowStmt.Exec(args...)
+		} else {
+			_, err = s.db.Exec(insertRowsQuery(1), args...)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // deleteItemTree removes an item and all its descendants from the database within the given transaction.
@@ -312,20 +359,6 @@ func (s *SqliteStorage) withTx(fn func(*sql.Tx) error) error {
 		return err
 	}
 	return tx.Commit()
-}
-
-// discardItemTree removes an item and its descendants without updating the
-// totals of its ancestors. A scan uses it for a directory left out after it
-// was inserted, which its parent has not counted yet. It runs in the bulk
-// insert transaction when one is open, as the rows were inserted there.
-func (s *SqliteStorage) discardItemTree(id int64) error {
-	s.m.Lock()
-	if tx := s.tx; tx != nil {
-		defer s.m.Unlock()
-		return s.deleteItemTree(tx, id)
-	}
-	s.m.Unlock()
-	return s.withTx(func(tx *sql.Tx) error { return s.deleteItemTree(tx, id) })
 }
 
 func updateAncestors(tx *sql.Tx, id, sizeDelta, usageDelta, itemCountDelta int64) error {
@@ -918,31 +951,18 @@ type SqliteAnalyzer struct {
 	failed atomic.Bool
 }
 
-// insertItemLocked is a serialized wrapper around storage.InsertItem.
-// All concurrent goroutines spawned during AnalyzeDir must use this helper
-// because the underlying *sql.Tx and prepared statements are not safe for
-// concurrent use.
-func (a *SqliteAnalyzer) insertItemLocked(
-	parentID *int64, name string, isDir bool, size, usage int64, mtime time.Time,
-	itemCount int64, mli uint64, flag rune,
-) (int64, error) {
+// storeRows inserts rows of the scan. The goroutines walking the scan call
+// it concurrently, and the bulk insert transaction is not safe for that.
+func (a *SqliteAnalyzer) storeRows(rows []sqliteRow) {
+	if len(rows) == 0 {
+		return
+	}
 	a.dbWriteMu.Lock()
 	defer a.dbWriteMu.Unlock()
-	id, err := a.storage.InsertItem(parentID, name, isDir, size, usage, mtime, itemCount, mli, flag)
-	if err != nil {
+	if err := a.storage.insertRows(rows); err != nil {
 		a.failed.Store(true)
+		slog.Warn("storing items", "parent", rows[0].parentID, "err", err)
 	}
-	return id, err
-}
-
-func (a *SqliteAnalyzer) updateDirLocked(id, size, usage, itemCount int64, mtime time.Time, flag rune) error {
-	a.dbWriteMu.Lock()
-	defer a.dbWriteMu.Unlock()
-	err := a.storage.UpdateItem(id, size, usage, itemCount, mtime, flag)
-	if err != nil {
-		a.failed.Store(true)
-	}
-	return err
 }
 
 // NewSqliteAnalyzer returns an analyzer storing its results in the SQLite
@@ -1009,7 +1029,12 @@ func (a *SqliteAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Optio
 		a.failed.Store(true)
 	}
 
-	root := walkTree[*sqliteDir](&a.BaseAnalyzer, s, sqliteSink{a: a, scan: s}, path, true)
+	root := walkTree[*sqliteDir](&a.BaseAnalyzer, s, &sqliteSink{a: a, scan: s}, path, true)
+	if root != nil {
+		// a directory is stored when it is added to its parent, and the
+		// scanned root has none
+		a.storeRows([]sqliteRow{root.row()})
+	}
 
 	// Commit bulk insert transaction
 	if err := a.storage.EndBulkInsert(); err != nil {
@@ -1028,60 +1053,83 @@ func (a *SqliteAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Optio
 
 // sqliteDir is a directory of a scan into SQLite.
 type sqliteDir struct {
-	id       int64
-	parentID *int64
+	id int64
+	// parentID is 0 for the scanned root
+	parentID int64
 	name     string
 	totals   *runningTotals
+	// rows are the rows of the files of the directory, stored at once when
+	// they are all known
+	rows []sqliteRow
 	// item is the directory as stored, once it is closed
 	item *SqliteItem
 }
 
+// row returns the row of the directory, once it is closed.
+func (d *sqliteDir) row() sqliteRow {
+	return sqliteRow{
+		id:        d.id,
+		parentID:  d.parentID,
+		name:      d.name,
+		isDir:     true,
+		size:      d.item.size,
+		usage:     d.item.usage,
+		mtime:     d.item.mtime,
+		itemCount: d.item.itemCount,
+		flag:      d.item.flag,
+	}
+}
+
 // sqliteSink inserts every directory and file of a scan into SQLite, totaling
-// the directories as it goes: a directory's row is completed once everything
-// below it has been inserted.
+// the directories as it goes. The scan numbers the rows itself, so that the
+// files of a directory can be inserted before the directory: its row is
+// inserted only once its totals are known, when it is added to its parent.
+// A directory the scan leaves out is then never inserted.
 type sqliteSink struct {
 	a    *SqliteAnalyzer
 	scan *scan
+	// lastID is the id of the row numbered last; ids start at 1
+	lastID atomic.Int64
 }
 
-func (s sqliteSink) openDir(parent *sqliteDir, path string, root bool) (*sqliteDir, bool) {
-	dir := &sqliteDir{name: filepath.Base(path)}
+func (s *sqliteSink) nextID() int64 {
+	return s.lastID.Add(1)
+}
+
+func (s *sqliteSink) openDir(parent *sqliteDir, path string, root bool) (*sqliteDir, bool) {
+	dir := &sqliteDir{id: s.nextID(), name: filepath.Base(path)}
 	if !root {
-		dir.parentID = &parent.id
+		dir.parentID = parent.id
 	}
 	mtime, ownUsage, _ := dirStats(path)
 	dir.totals = newRunningTotals(mtime, ownUsage)
-
-	// the totals are stored when the directory is closed
-	id, err := s.a.insertItemLocked(dir.parentID, dir.name, true, 0, 0, mtime, 1, 0, ' ')
-	if err != nil {
-		slog.Warn("storing directory", "path", path, "err", err)
-		return nil, false
-	}
-	dir.id = id
 	return dir, true
 }
 
-func (sqliteSink) readDir(dir *sqliteDir, _ string, err error, entries int) {
+func (*sqliteSink) readDir(dir *sqliteDir, _ string, err error, entries int) {
 	dir.totals.setFlag(getDirFlag(err, entries))
 }
 
-func (s sqliteSink) resolveOptions(*sqliteDir) resolveOptions {
+func (s *sqliteSink) resolveOptions(*sqliteDir) resolveOptions {
 	return resolveOptions{browseArchives: true, links: &s.scan.links}
 }
 
-func (s sqliteSink) addFile(dir *sqliteDir, entry *fileEntry) int64 {
+func (s *sqliteSink) addFile(dir *sqliteDir, entry *fileEntry) int64 {
 	mtime := entry.info.ModTime()
 	if archive := entry.archive; archive != nil {
-		archiveID, err := s.a.insertItemLocked(
-			&dir.id, entry.name, true,
-			archive.GetSize(), archive.GetUsage(), mtime, archive.GetItemCount(), 0, archive.GetFlag(),
-		)
-		if err != nil {
-			slog.Warn("storing archive", "name", entry.name, "err", err)
-			return 0
-		}
-		s.a.persistArchive(s.scan, archive, archiveID)
+		id := s.nextID()
+		dir.rows = append(dir.rows, sqliteRow{
+			id:        id,
+			parentID:  dir.id,
+			name:      entry.name,
+			isDir:     true,
+			size:      archive.GetSize(),
+			usage:     archive.GetUsage(),
+			mtime:     mtime,
+			itemCount: archive.GetItemCount(),
+			flag:      archive.GetFlag(),
+		})
+		dir.rows = s.archiveRows(dir.rows, archive, id)
 		dir.totals.addEntry(archive.GetItemCount(), archive.GetSize(), archive.GetUsage(), mtime, archive.GetFlag(), true)
 		return archive.GetUsage()
 	}
@@ -1091,30 +1139,35 @@ func (s sqliteSink) addFile(dir *sqliteDir, entry *fileEntry) int64 {
 	if entry.duplicate {
 		size, usage = 0, 0
 	}
-	_, err := s.a.insertItemLocked(&dir.id, entry.name, false, size, usage, mtime, 1, entry.link.ino, entry.flag)
-	if err != nil {
-		slog.Warn("storing file", "name", entry.name, "err", err)
-		return 0
-	}
+	dir.rows = append(dir.rows, sqliteRow{
+		id:        s.nextID(),
+		parentID:  dir.id,
+		name:      entry.name,
+		size:      size,
+		usage:     usage,
+		mtime:     mtime,
+		itemCount: 1,
+		mli:       entry.link.ino,
+		flag:      entry.flag,
+	})
 	dir.totals.addEntry(1, size, usage, mtime, entry.flag, false)
 	return usage
 }
 
-func (sqliteSink) fileError(dir *sqliteDir) {
+func (*sqliteSink) fileError(dir *sqliteDir) {
 	dir.totals.setFlag('!')
 }
 
-func (sqliteSink) entriesDone(*sqliteDir) {}
+func (s *sqliteSink) entriesDone(dir *sqliteDir) {
+	s.a.storeRows(dir.rows)
+	dir.rows = nil
+}
 
-func (s sqliteSink) closeDir(dir *sqliteDir) {
+func (s *sqliteSink) closeDir(dir *sqliteDir) {
 	itemCount, size, usage, mtime, flag := dir.totals.result(s.scan.filteringFiles())
-	if err := s.a.updateDirLocked(dir.id, size, usage, itemCount, mtime, flag); err != nil {
-		slog.Warn("updating directory", "name", dir.name, "err", err)
-	}
 	dir.item = &SqliteItem{
 		storage:   s.a.storage,
 		id:        dir.id,
-		parentID:  dir.parentID,
 		name:      dir.name,
 		isDir:     true,
 		size:      size,
@@ -1123,66 +1176,53 @@ func (s sqliteSink) closeDir(dir *sqliteDir) {
 		itemCount: itemCount,
 		flag:      flag,
 	}
+	if dir.parentID != 0 {
+		parentID := dir.parentID
+		dir.item.parentID = &parentID
+	}
 }
 
-func (sqliteSink) addDir(parent, child *sqliteDir) {
+func (s *sqliteSink) addDir(parent, child *sqliteDir) {
 	item := child.item
 	parent.totals.addEntry(item.itemCount, item.size, item.usage, item.mtime, item.flag, true)
+	s.a.storeRows([]sqliteRow{child.row()})
 }
 
-func (s sqliteSink) discardDir(_, child *sqliteDir) {
-	s.a.dbWriteMu.Lock()
-	defer s.a.dbWriteMu.Unlock()
-	if err := s.a.storage.discardItemTree(child.id); err != nil {
-		s.a.failed.Store(true)
-		slog.Warn("removing filtered directory", "name", child.name, "err", err)
-	}
-}
+// discardDir leaves out child, which holds no file the scan counts nor an
+// entry it could not read, at any depth: no file of it was inserted, and no
+// directory either, as each was left out in turn.
+func (*sqliteSink) discardDir(_, _ *sqliteDir) {}
 
-// persistArchive stores the entries of a browsed archive, or of a directory
-// in one, under parentID.
-func (a *SqliteAnalyzer) persistArchive(s *scan, archive fs.Item, parentID int64) {
+// archiveRows appends to rows the rows of the entries of a browsed archive,
+// or of a directory in one, whose own row has the id parentID.
+func (s *sqliteSink) archiveRows(rows []sqliteRow, archive fs.Item, parentID int64) []sqliteRow {
 	archiveDir := archiveDirOf(archive)
 	if archiveDir == nil {
-		return
+		return rows
 	}
 	for _, f := range archiveDir.Files {
-		if s.isCancelled() {
-			return
+		if s.scan.isCancelled() {
+			return rows
 		}
-		if f.IsDir() {
-			id, err := a.insertItemLocked(
-				&parentID,
-				f.GetName(),
-				true,
-				f.GetSize(),
-				f.GetUsage(),
-				f.GetMtime(),
-				f.GetItemCount(),
-				0,
-				f.GetFlag(),
-			)
-			if err != nil {
-				slog.Warn("storing archive entry", "name", f.GetName(), "err", err)
-				continue
-			}
-			a.persistArchive(s, f, id)
-		} else {
-			_, err := a.insertItemLocked(
-				&parentID,
-				f.GetName(),
-				false,
-				f.GetSize(),
-				f.GetUsage(),
-				f.GetMtime(),
-				1,
-				f.GetMultiLinkedInode(),
-				f.GetFlag(),
-			)
-			if err != nil {
-				slog.Warn("storing archive entry", "name", f.GetName(), "err", err)
-				continue
-			}
+		row := sqliteRow{
+			id:        s.nextID(),
+			parentID:  parentID,
+			name:      f.GetName(),
+			isDir:     f.IsDir(),
+			size:      f.GetSize(),
+			usage:     f.GetUsage(),
+			mtime:     f.GetMtime(),
+			itemCount: f.GetItemCount(),
+			flag:      f.GetFlag(),
+		}
+		if !row.isDir {
+			row.itemCount = 1
+			row.mli = f.GetMultiLinkedInode()
+		}
+		rows = append(rows, row)
+		if row.isDir {
+			rows = s.archiveRows(rows, f, row.id)
 		}
 	}
+	return rows
 }

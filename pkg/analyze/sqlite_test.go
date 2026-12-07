@@ -5,7 +5,6 @@ package analyze
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -436,8 +435,6 @@ func TestSqliteAnalyzerCancellationStopsArchivePersistence(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, analyzer.storage.Close()) })
 
-	parentID, err := analyzer.storage.InsertItem(nil, "archive.zip", true, 0, 0, time.Now(), 1, 0, ' ')
-	require.NoError(t, err)
 	archive := &Dir{
 		File:  &File{Name: "archive.zip"},
 		Files: fs.Files{&File{Name: "must-not-be-persisted"}},
@@ -445,11 +442,9 @@ func TestSqliteAnalyzerCancellationStopsArchivePersistence(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	analyzer.persistArchive(&scan{ctx: ctx}, archive, parentID)
+	sink := &sqliteSink{a: analyzer, scan: &scan{ctx: ctx}}
 
-	children, err := analyzer.storage.GetChildren(parentID)
-	require.NoError(t, err)
-	assert.Empty(t, children)
+	assert.Empty(t, sink.archiveRows(nil, archive, 1))
 }
 
 func TestSqliteItemGetItemStats(t *testing.T) {
@@ -1155,7 +1150,7 @@ func TestSqliteReplaceEntryValidationAndRollback(t *testing.T) {
 	assert.Error(t, analyzer.storage.RemoveItemAndUpdateStats(fileItem.(*SqliteItem).id, 1, 1, 1))
 }
 
-func TestSqliteBeginBulkInsertCleansUpOnUpdatePrepareError(t *testing.T) {
+func TestSqliteBeginBulkInsertCleansUpOnPrepareError(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	storage, err := openSqliteStorage(dbPath)
 	require.NoError(t, err)
@@ -1165,7 +1160,7 @@ func TestSqliteBeginBulkInsertCleansUpOnUpdatePrepareError(t *testing.T) {
 	_, err = storage.db.Exec(`ALTER TABLE items RENAME COLUMN id TO old_id`)
 	require.NoError(t, err)
 
-	require.ErrorContains(t, storage.BeginBulkInsert(), "no such column: id")
+	require.ErrorContains(t, storage.BeginBulkInsert(), "no column named id")
 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
@@ -1193,50 +1188,32 @@ func BenchmarkSqliteAnalyzeDir(b *testing.B) {
 	}
 }
 
-// A directory a scan leaves out is removed with what it holds, and the totals
-// of its parent are left as they are, inside the bulk insert or without one.
-func TestSqliteDiscardItemTree(t *testing.T) {
-	for _, bulk := range []bool{true, false} {
-		t.Run(fmt.Sprintf("bulk=%v", bulk), func(t *testing.T) {
-			storage, err := openSqliteStorage(filepath.Join(t.TempDir(), "test.db"))
-			require.NoError(t, err)
-			defer storage.Close()
+// A directory a scan leaves out, as --min-size leaves out every file below
+// it, is not stored: the database holds only what the tree shows.
+func TestSqliteAnalyzerStoresNoRowOfDirectoryLeftOut(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "kept"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "small", "deeper"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "kept", "big"), make([]byte, 100), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "small", "tiny"), []byte("x"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "small", "deeper", "tiny"), []byte("x"), 0o644))
 
-			if bulk {
-				require.NoError(t, storage.BeginBulkInsert())
-			}
-			rootID, err := storage.InsertItem(nil, "root", true, 7, 7, time.Time{}, 3, 0, ' ')
-			require.NoError(t, err)
-			dirID, err := storage.InsertItem(&rootID, "dir", true, 0, 0, time.Time{}, 1, 0, ' ')
-			require.NoError(t, err)
-			fileID, err := storage.InsertItem(&dirID, "file", false, 1, 1, time.Time{}, 1, 0, ' ')
-			require.NoError(t, err)
+	analyzer, err := createSqliteAnalyzer(filepath.Join(t.TempDir(), "test.db"))
+	require.NoError(t, err)
+	defer analyzer.storage.Close()
 
-			require.NoError(t, storage.discardItemTree(dirID))
-			if bulk {
-				require.NoError(t, storage.EndBulkInsert())
-			}
+	dir := analyzer.AnalyzeDir(t.Context(), root, Options{MinSize: 10})
 
-			_, err = storage.GetItemByID(dirID)
-			assert.Error(t, err)
-			_, err = storage.GetItemByID(fileID)
-			assert.Error(t, err)
-			root, err := storage.GetItemByID(rootID)
-			require.NoError(t, err)
-			assert.Equal(t, int64(7), root.GetSize())
-			assert.Equal(t, int64(3), root.GetItemCount())
-		})
+	var names []string
+	for item := range dir.GetFiles(fs.SortByName, fs.SortAsc) {
+		names = append(names, item.GetName())
 	}
-}
+	assert.Equal(t, []string{"kept"}, names)
+	assert.Equal(t, int64(100), dir.GetSize())
 
-func TestSqliteDiscardItemTreeReportsDBError(t *testing.T) {
-	storage, err := openSqliteStorage(filepath.Join(t.TempDir(), "test.db"))
-	require.NoError(t, err)
-	defer storage.Close()
-
-	_, err = storage.db.Exec("DROP TABLE items")
-	require.NoError(t, err)
-	assert.Error(t, storage.discardItemTree(1))
+	var rows int
+	require.NoError(t, analyzer.storage.db.QueryRow(`SELECT COUNT(*) FROM items`).Scan(&rows))
+	assert.Equal(t, 3, rows, "root, kept and kept/big")
 }
 
 // The pragmas tuning the database for insertion are per connection: they are
