@@ -42,5 +42,19 @@ func (ui *UI) spawnShell() {
 		if err := ui.exec(ui.getShellBin(), nil, os.Environ()); err != nil {
 			ui.showErr("Error executing shell", err)
 		}
+
+		// the terminal may have been closed while the shell was running
+		if ui.terminalGone() {
+			ui.app.Stop()
+		}
 	})
+}
+
+func (ui *UI) terminalGone() bool {
+	tty, ok := ui.screen.Tty()
+	if !ok || tty == nil {
+		return false
+	}
+	_, err := tty.WindowSize()
+	return err != nil
 }
