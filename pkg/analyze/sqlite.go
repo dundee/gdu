@@ -19,8 +19,10 @@ import (
 
 // SqliteStorage represents SQLite database storage
 type SqliteStorage struct {
-	db         *sql.DB
-	m          sync.RWMutex
+	db *sql.DB
+	m  sync.RWMutex
+	// conn is the connection of the bulk insert, which tx runs on
+	conn       *sql.Conn
 	tx         *sql.Tx
 	insertStmt *sql.Stmt
 	updateStmt *sql.Stmt
@@ -37,16 +39,19 @@ func newSqliteStorage(db *sql.DB) (*SqliteStorage, error) {
 	return storage, nil
 }
 
-// createTables creates the database schema if it doesn't exist
-func (s *SqliteStorage) createTables() error {
-	// Optimize for insertion speed
-	pragmas := `
+// sqlitePragmas tune a connection for insertion speed. They hold only for the
+// connection they are run on, so they are run again on the connection of each
+// bulk insert: the pool may open new connections at any time.
+const sqlitePragmas = `
 	PRAGMA synchronous = OFF;
 	PRAGMA journal_mode = MEMORY;
 	PRAGMA cache_size = -64000;
 	PRAGMA temp_store = MEMORY;
 	`
-	if _, err := s.db.Exec(pragmas); err != nil {
+
+// createTables creates the database schema if it doesn't exist
+func (s *SqliteStorage) createTables() error {
+	if _, err := s.db.Exec(sqlitePragmas); err != nil {
 		return err
 	}
 
@@ -95,13 +100,24 @@ func (s *SqliteStorage) ClearItems() error {
 	return err
 }
 
-// BeginBulkInsert starts a transaction and prepares statements for bulk insertion
+// BeginBulkInsert starts a transaction and prepares statements for bulk
+// insertion, on a connection of its own tuned by sqlitePragmas.
 func (s *SqliteStorage) BeginBulkInsert() error {
 	s.m.Lock()
 	defer s.m.Unlock()
 
-	tx, err := s.db.Begin()
+	ctx := context.Background()
+	conn, err := s.db.Conn(ctx)
 	if err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, sqlitePragmas); err != nil {
+		closeBulkConn(conn)
+		return err
+	}
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		closeBulkConn(conn)
 		return err
 	}
 	insertStmt, err := tx.Prepare(
@@ -109,10 +125,7 @@ func (s *SqliteStorage) BeginBulkInsert() error {
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	)
 	if err != nil {
-		rollbackErr := tx.Rollback()
-		if rollbackErr != nil {
-			slog.Error("rolling back transaction", "err", rollbackErr)
-		}
+		rollbackBulkInsert(conn, tx)
 		return err
 	}
 
@@ -123,16 +136,30 @@ func (s *SqliteStorage) BeginBulkInsert() error {
 		if closeErr := insertStmt.Close(); closeErr != nil {
 			slog.Error("closing insert statement", "err", closeErr)
 		}
-		if rollbackErr := tx.Rollback(); rollbackErr != nil {
-			slog.Error("rolling back transaction", "err", rollbackErr)
-		}
+		rollbackBulkInsert(conn, tx)
 		return err
 	}
 
+	s.conn = conn
 	s.tx = tx
 	s.insertStmt = insertStmt
 	s.updateStmt = updateStmt
 	return nil
+}
+
+// rollbackBulkInsert rolls back the bulk insert transaction tx and returns
+// its connection to the pool.
+func rollbackBulkInsert(conn *sql.Conn, tx *sql.Tx) {
+	if err := tx.Rollback(); err != nil {
+		slog.Error("rolling back transaction", "err", err)
+	}
+	closeBulkConn(conn)
+}
+
+func closeBulkConn(conn *sql.Conn) {
+	if err := conn.Close(); err != nil {
+		slog.Error("closing bulk insert connection", "err", err)
+	}
 }
 
 // EndBulkInsert commits the transaction and closes prepared statements
@@ -148,12 +175,16 @@ func (s *SqliteStorage) EndBulkInsert() error {
 		s.updateStmt.Close()
 		s.updateStmt = nil
 	}
+	var err error
 	if s.tx != nil {
-		err := s.tx.Commit()
+		err = s.tx.Commit()
 		s.tx = nil
-		return err
 	}
-	return nil
+	if s.conn != nil {
+		closeBulkConn(s.conn)
+		s.conn = nil
+	}
+	return err
 }
 
 // HasData returns true if the database contains analysis data

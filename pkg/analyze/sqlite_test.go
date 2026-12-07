@@ -1238,3 +1238,27 @@ func TestSqliteDiscardItemTreeReportsDBError(t *testing.T) {
 	require.NoError(t, err)
 	assert.Error(t, storage.discardItemTree(1))
 }
+
+// The pragmas tuning the database for insertion are per connection: they are
+// set on the connection of the bulk insert, whichever one the pool gives it.
+func TestSqliteBulkInsertConnectionHasPragmas(t *testing.T) {
+	storage, err := openSqliteStorage(filepath.Join(t.TempDir(), "test.db"))
+	require.NoError(t, err)
+	defer storage.Close()
+
+	// keep the connection the pragmas were set on busy, so the bulk insert
+	// gets a new one
+	busy, err := storage.db.Conn(t.Context())
+	require.NoError(t, err)
+	defer busy.Close()
+
+	require.NoError(t, storage.BeginBulkInsert())
+	defer func() { require.NoError(t, storage.EndBulkInsert()) }()
+
+	var synchronous int
+	require.NoError(t, storage.tx.QueryRow(`PRAGMA synchronous`).Scan(&synchronous))
+	assert.Equal(t, 0, synchronous, "synchronous = OFF")
+	var journalMode string
+	require.NoError(t, storage.tx.QueryRow(`PRAGMA journal_mode`).Scan(&journalMode))
+	assert.Equal(t, "memory", journalMode)
+}
