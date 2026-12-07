@@ -316,7 +316,8 @@ func aggregateDirEntries(
 	return totals, mtime, flag
 }
 
-// Dir struct
+// Dir is a directory of an analyzed tree. Like File, it is kept small: what
+// few directories have is kept apart.
 type Dir struct {
 	*File
 	BasePath  string
@@ -327,11 +328,25 @@ type Dir struct {
 	OwnUsage int64
 	// Dev is the device the directory and its files lie on, which tells
 	// hard-linked files on different filesystems apart.
-	Dev           uint64
-	statsFromJSON bool
+	Dev   uint64
+	extra *dirExtra
+}
+
+// dirExtra holds what only some directories have.
+type dirExtra struct {
 	// links is the index of the hard-linked files of the tree, kept by the
 	// directory topping the tree when its totals are computed
 	links *fs.HardLinks
+	// statsFromJSON is set for a directory read from an export, whose totals
+	// are the exported ones
+	statsFromJSON bool
+}
+
+func (f *Dir) extraFields() *dirExtra {
+	if f.extra == nil {
+		f.extra = &dirExtra{}
+	}
+	return f.extra
 }
 
 // snapshotDir returns a copy of the tree topped by source, which no one may
@@ -433,7 +448,7 @@ func (f *Dir) SetFlag(flag rune) {
 
 // SetStatsFromJSON marks directory statistics decoded from an export as authoritative.
 func (f *Dir) SetStatsFromJSON() {
-	f.statsFromJSON = true
+	f.extraFields().statsFromJSON = true
 }
 
 // HasEmptyDirPlaceholderStats reports whether this directory's stats are
@@ -500,13 +515,13 @@ func (f *Dir) itemStats(links *fs.HardLinks, filteringFiles bool) (itemCount, si
 func (f *Dir) UpdateStats(filteringFiles bool) *fs.HardLinks {
 	links := fs.NewHardLinks()
 	f.updateStats(links, filteringFiles)
-	f.links = links
+	f.extraFields().links = links
 	return links
 }
 
 // updateStats recursively updates size and item count
 func (f *Dir) updateStats(links *fs.HardLinks, filteringFiles bool) {
-	if f.statsFromJSON {
+	if f.extra != nil && f.extra.statsFromJSON {
 		return
 	}
 
@@ -537,7 +552,10 @@ func (f *Dir) adjustStats(itemCount, size, usage int64) {
 // hardLinks returns the index of the hard-linked files kept by the directory,
 // if it topped a tree whose totals were computed.
 func (f *Dir) hardLinks() *fs.HardLinks {
-	return f.links
+	if f.extra == nil {
+		return nil
+	}
+	return f.extra.links
 }
 
 // device returns the device the directory lies on.

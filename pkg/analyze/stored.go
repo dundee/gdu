@@ -302,7 +302,7 @@ func (f *StoredDir) itemStats(links *fs.HardLinks, filteringFiles bool) (itemCou
 func (f *StoredDir) UpdateStats(filteringFiles bool) *fs.HardLinks {
 	links := fs.NewHardLinks()
 	f.updateStats(links, filteringFiles)
-	f.links = links
+	f.extraFields().links = links
 	return links
 }
 
