@@ -64,7 +64,9 @@ func (s *SqliteStorage) createTables() error {
 		flag        TEXT NOT NULL DEFAULT ' '
 	);
 
-	CREATE INDEX IF NOT EXISTS idx_items_parent_id ON items(parent_id);
+	-- serves the lookups by parent_id alone too; a separate index on
+	-- parent_id, which older versions created, only slowed down inserts
+	DROP INDEX IF EXISTS idx_items_parent_id;
 	CREATE INDEX IF NOT EXISTS idx_items_parent_name ON items(parent_id, name);
 
 	CREATE TABLE IF NOT EXISTS metadata (

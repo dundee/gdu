@@ -32,6 +32,33 @@ func TestNewSqliteStorage(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+// The index on parent_id alone, which older versions created, is dropped from
+// a database opened again: the index on (parent_id, name) serves its lookups.
+func TestSqliteStorageDropsRedundantParentIndex(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	storage, err := openSqliteStorage(dbPath)
+	require.NoError(t, err)
+	_, err = storage.db.Exec(`CREATE INDEX idx_items_parent_id ON items(parent_id)`)
+	require.NoError(t, err)
+	require.NoError(t, storage.Close())
+
+	storage, err = openSqliteStorage(dbPath)
+	require.NoError(t, err)
+	defer storage.Close()
+
+	rows, err := storage.db.Query(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'items'`)
+	require.NoError(t, err)
+	defer rows.Close()
+	var indexes []string
+	for rows.Next() {
+		var name string
+		require.NoError(t, rows.Scan(&name))
+		indexes = append(indexes, name)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []string{"idx_items_parent_name"}, indexes)
+}
+
 func TestSqliteStorageClose(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	storage, err := openSqliteStorage(dbPath)
