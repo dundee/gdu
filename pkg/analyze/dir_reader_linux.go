@@ -20,7 +20,6 @@ var direntBufs = sync.Pool{New: func() any {
 
 // The layout of struct linux_dirent64, see getdents64(2).
 const (
-	direntIno    = 0
 	direntReclen = 16
 	direntType   = 18
 	direntName   = 19
@@ -65,10 +64,8 @@ func (r *dirReader) parseDirents(buf []byte, entries []dirEntry) []dirEntry {
 		}
 		rec := buf[:reclen]
 		buf = buf[reclen:]
-		// an entry without an inode has been removed, as os.ReadDir skips it
-		if binary.NativeEndian.Uint64(rec[direntIno:]) == 0 {
-			continue
-		}
+		// an entry without an inode is kept, as os.ReadDir keeps it on
+		// Linux: old XFS and FUSE filesystems list valid files so
 		name := rec[direntName:]
 		if i := bytes.IndexByte(name, 0); i >= 0 {
 			name = name[:i]
