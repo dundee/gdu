@@ -57,8 +57,8 @@ func (s *topDirSink) openDir(_ *topDirNode, path string, root bool) (*topDirNode
 	}}, true
 }
 
-func (s *topDirSink) readDir(node *topDirNode, path string, err error, entries int) {
-	mtime, ownUsage, _ := dirStats(path)
+func (s *topDirSink) readDir(node *topDirNode, stat dirStat, err error, entries int) {
+	mtime, ownUsage := stat.mtime, stat.ownUsage
 	if node.dir == nil {
 		node.totals = newRunningTotals(mtime, ownUsage)
 		node.totals.setFlag(getDirFlag(err, entries))
@@ -80,19 +80,19 @@ func (s *topDirSink) resolveOptions(node *topDirNode) resolveOptions {
 
 func (s *topDirSink) addFile(node *topDirNode, entry *fileEntry) int64 {
 	if node.dir == nil {
-		usage, size := entry.usage, entry.info.Size()
+		usage, size := entry.usage, entry.size
 		if entry.duplicate {
 			usage, size = 0, 0
 		}
-		node.totals.addEntry(1, size, usage, entry.info.ModTime(), entry.flag, false)
+		node.totals.addEntry(1, size, usage, entry.mtime, entry.flag, false)
 		return usage
 	}
 
 	file := SimpleFile{
 		Name:      entry.name,
-		Mtime:     entry.info.ModTime(),
+		Mtime:     entry.mtime,
 		Flag:      entry.flag,
-		Size:      entry.info.Size(),
+		Size:      entry.size,
 		Usage:     entry.usage,
 		Symlink:   entry.symlink,
 		ItemCount: 1,

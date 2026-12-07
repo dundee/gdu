@@ -4,15 +4,13 @@ package analyze
 
 import (
 	"os"
-	"time"
 )
 
-// dirStats returns the mtime of the directory at path, the disk usage of the
-// blocks allocated to the directory itself, and its device.
-func dirStats(path string) (mtime time.Time, ownUsage int64, dev uint64) {
+// dirStats describes the directory at path.
+func dirStats(path string) dirStat {
 	info, err := os.Stat(path)
 	if err != nil {
-		return mtime, 0, 0
+		return dirStat{}
 	}
-	return info.ModTime(), 0, 0
+	return dirStat{mtime: info.ModTime()}
 }

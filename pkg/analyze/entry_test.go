@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"context"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,28 +11,25 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// infoDirEntry is a directory entry whose Info is known, so a test or
-// benchmark resolves it without reading the directory.
-type infoDirEntry struct{ info os.FileInfo }
-
-func (e infoDirEntry) Name() string               { return e.info.Name() }
-func (e infoDirEntry) IsDir() bool                { return e.info.IsDir() }
-func (e infoDirEntry) Type() fs.FileMode          { return e.info.Mode().Type() }
-func (e infoDirEntry) Info() (os.FileInfo, error) { return e.info, nil }
-
-func newInfoDirEntry(t testing.TB, size int) (dirPath string, d infoDirEntry) {
+// readFileEntry reads a directory holding one file of size bytes, and
+// returns the directory, its reader, left open until the test ends, and the
+// entry of the file.
+func readFileEntry(t testing.TB, size int) (dirPath string, r *dirReader, d *dirEntry) {
 	t.Helper()
 	dirPath = t.TempDir()
-	path := filepath.Join(dirPath, "file.txt")
-	require.NoError(t, os.WriteFile(path, make([]byte, size), 0o600))
-	info, err := os.Lstat(path)
+	require.NoError(t, os.WriteFile(filepath.Join(dirPath, "file.txt"), make([]byte, size), 0o600))
+	reader, entries, _, err := readDirectory(dirPath)
 	require.NoError(t, err)
-	return dirPath, infoDirEntry{info: info}
+	require.Len(t, entries, 1)
+	t.Cleanup(reader.close)
+	return dirPath, &reader, &entries[0]
 }
 
 func TestResolveFileFilters(t *testing.T) {
-	dirPath, d := newInfoDirEntry(t, 10)
-	future := d.info.ModTime().Add(time.Hour)
+	dirPath, r, d := readFileEntry(t, 10)
+	info, err := os.Lstat(filepath.Join(dirPath, "file.txt"))
+	require.NoError(t, err)
+	future := info.ModTime().Add(time.Hour)
 
 	for _, tc := range []struct {
 		name     string
@@ -52,19 +48,19 @@ func TestResolveFileFilters(t *testing.T) {
 			var a BaseAnalyzer
 			s := a.begin(context.Background(), tc.opts)
 
-			entry, ok, err := s.resolveFile(dirPath, d, resolveOptions{})
+			entry, ok, err := s.resolveFile(r, dirPath, d, resolveOptions{})
 			require.NoError(t, err)
 			assert.Equal(t, tc.included, ok)
 			if tc.included {
 				assert.Equal(t, "file.txt", entry.name)
-				assert.Equal(t, int64(10), entry.info.Size())
+				assert.Equal(t, int64(10), entry.size)
 			}
 		})
 	}
 }
 
 func BenchmarkResolveFile(b *testing.B) {
-	dirPath, d := newInfoDirEntry(b, 10)
+	dirPath, r, d := readFileEntry(b, 10)
 	for _, bc := range []struct {
 		name string
 		opts Options
@@ -77,7 +73,7 @@ func BenchmarkResolveFile(b *testing.B) {
 			s := a.begin(context.Background(), bc.opts)
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, ok, err := s.resolveFile(dirPath, d, resolveOptions{}); !ok || err != nil {
+				if _, ok, err := s.resolveFile(r, dirPath, d, resolveOptions{}); !ok || err != nil {
 					b.Fatal("file not resolved")
 				}
 			}

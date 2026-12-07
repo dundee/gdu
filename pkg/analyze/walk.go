@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"os"
 	"path/filepath"
 	"runtime"
 	"sync"
@@ -26,9 +25,9 @@ type dirSink[D any] interface {
 	// scanned root when root is set. It is called by the walk of parent. It
 	// returns false to leave the directory out of the scan.
 	openDir(parent D, path string, root bool) (D, bool)
-	// readDir tells the result of reading the directory: the error, and how
-	// many entries it has.
-	readDir(dir D, path string, err error, entries int)
+	// readDir tells the result of reading the directory: what it is, the
+	// error, and how many entries it has.
+	readDir(dir D, stat dirStat, err error, entries int)
 	// resolveOptions tells how the files of dir are resolved.
 	resolveOptions(dir D) resolveOptions
 	// addFile adds a file to dir and returns the disk usage it counted.
@@ -98,30 +97,31 @@ func walkTree[D any](a *BaseAnalyzer, s *scan, sink dirSink[D], path string, par
 func (w *walker[D]) walkDir(node *walkNode[D], path string) {
 	node.pending.Store(1)
 
-	entries, err := os.ReadDir(path)
+	r, entries, stat, err := readDirectory(path)
 	if err != nil {
 		w.scan.readError(ReadError{Path: path, Dir: true, Err: err})
 		node.shown.Store(true)
 	}
-	w.sink.readDir(node.dir, path, err, len(entries))
+	w.sink.readDir(node.dir, stat, err, len(entries))
 	opts := w.sink.resolveOptions(node.dir)
 
 	var (
 		usage, items int64
 		subdirs      []string
 	)
-	for _, entry := range entries {
+	for i := range entries {
+		entry := &entries[i]
 		if w.scan.isCancelled() {
 			break
 		}
-		if entry.IsDir() {
-			subdirs = append(subdirs, entry.Name())
+		if entry.isDir() {
+			subdirs = append(subdirs, entry.name)
 			continue
 		}
 
-		file, ok, err := w.scan.resolveFile(path, entry, opts)
+		file, ok, err := w.scan.resolveFile(&r, path, entry, opts)
 		if err != nil {
-			w.scan.readError(ReadError{Path: filepath.Join(path, entry.Name()), Err: err})
+			w.scan.readError(ReadError{Path: filepath.Join(path, entry.name), Err: err})
 			w.sink.fileError(node.dir)
 			node.shown.Store(true)
 			continue
@@ -137,6 +137,9 @@ func (w *walker[D]) walkDir(node *walkNode[D], path string) {
 			items++
 		}
 	}
+	// closed before the subdirectories are walked, so that a scan holds a
+	// descriptor per goroutine at most
+	r.close()
 
 	type walkChild struct {
 		node *walkNode[D]
