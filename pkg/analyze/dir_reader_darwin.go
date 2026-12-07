@@ -158,7 +158,8 @@ func (r *dirReader) parseBulk(buf []byte, count int, entries []dirEntry) []dirEn
 }
 
 // bulkEntry returns the entry held in rec, one entry of getattrlistbulk's
-// buffer, and false when it holds no name or names an entry removed.
+// buffer, and false when it holds no name, names . or .., or names an entry
+// removed.
 func (r *dirReader) bulkEntry(rec []byte) (dirEntry, bool) {
 	c := bulkCursor{rec: rec, at: 4}
 	common := c.uint32()
@@ -174,7 +175,9 @@ func (r *dirReader) bulkEntry(rec []byte) (dirEntry, bool) {
 		return dirEntry{}, false
 	}
 	name, ok := c.name()
-	if !ok {
+	// XNU leaves . and .. out, but a filesystem of its own might not: walked
+	// as subdirectories, they would never end
+	if !ok || name == "." || name == ".." {
 		return dirEntry{}, false
 	}
 

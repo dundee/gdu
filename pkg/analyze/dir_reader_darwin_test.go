@@ -192,3 +192,16 @@ func TestParseBulkSkipsBrokenRecords(t *testing.T) {
 
 	assert.Empty(t, r.parseBulk(nil, 3, nil))
 }
+
+// . and .. are never listed, which would make the walk endless.
+func TestParseBulkLeavesOutDotEntries(t *testing.T) {
+	r := &dirReader{path: t.TempDir(), fd: -1}
+	dot, dotdot := fullRecord("."), fullRecord("..")
+	dot.objType, dot.file = vDIR, 0
+	dotdot.objType, dotdot.file = vDIR, 0
+
+	entries := parseRecords(t, r, dot, dotdot, fullRecord("file"))
+
+	require.Len(t, entries, 1)
+	assert.Equal(t, "file", entries[0].name)
+}
