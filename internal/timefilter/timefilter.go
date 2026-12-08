@@ -2,6 +2,7 @@ package timefilter
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -192,34 +193,37 @@ func parseDuration(input string) (time.Duration, error) {
 
 	var total time.Duration
 	for _, match := range matches {
-		value, err := strconv.Atoi(match[1])
+		value, err := strconv.ParseInt(match[1], 10, 64)
 		if err != nil {
 			return 0, fmt.Errorf("invalid number in duration: %s", match[1])
 		}
 
 		unit := match[2]
-		var duration time.Duration
+		var unitDuration time.Duration
 
 		switch unit {
 		case "s":
-			duration = time.Duration(value) * time.Second
+			unitDuration = time.Second
 		case "m":
-			duration = time.Duration(value) * time.Minute
+			unitDuration = time.Minute
 		case "h":
-			duration = time.Duration(value) * time.Hour
+			unitDuration = time.Hour
 		case "d":
-			duration = time.Duration(value) * 24 * time.Hour
+			unitDuration = 24 * time.Hour
 		case "w":
-			duration = time.Duration(value) * 7 * 24 * time.Hour
+			unitDuration = 7 * 24 * time.Hour
 		case "mo":
-			duration = time.Duration(value) * 30 * 24 * time.Hour
+			unitDuration = 30 * 24 * time.Hour
 		case "y":
-			duration = time.Duration(value) * 365 * 24 * time.Hour
+			unitDuration = 365 * 24 * time.Hour
 		default:
 			return 0, fmt.Errorf("unsupported duration unit: %s", unit)
 		}
 
-		total += duration
+		if time.Duration(value) > (math.MaxInt64-total)/unitDuration {
+			return 0, fmt.Errorf("duration %q exceeds the maximum supported duration", input)
+		}
+		total += time.Duration(value) * unitDuration
 	}
 
 	return total, nil
