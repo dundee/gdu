@@ -45,7 +45,7 @@ export function fetchStatus(): Promise<Status> {
 
 export function fetchNode(
   path: string,
-  sort: SortKey,
+  sort: SortKey | 'apparentSize',
   order: SortOrder,
 ): Promise<NodeResponse> {
   const params = new URLSearchParams({ path, sort, order });

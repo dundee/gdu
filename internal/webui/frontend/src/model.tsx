@@ -245,13 +245,17 @@ export function useGduModelState() {
     }
   }, [status, currentPath]);
 
+  const effectiveApparent = apparent ?? status?.showApparentSize ?? false;
+  // The server orders the children, so a size sort has to name the metric shown.
+  const nodeSort = sort === 'size' && effectiveApparent ? 'apparentSize' : sort;
+
   // Load the current node whenever the path, sort, or scan completion changes.
   useEffect(() => {
     if (currentPath === null) {
       return;
     }
     let cancelled = false;
-    fetchNode(currentPath, sort, order)
+    fetchNode(currentPath, nodeSort, order)
       .then((resp) => {
         if (!cancelled) {
           setNodeResp(resp);
@@ -266,7 +270,7 @@ export function useGduModelState() {
     return () => {
       cancelled = true;
     };
-  }, [currentPath, sort, order, status?.state, reloadKey]);
+  }, [currentPath, nodeSort, order, status?.state, reloadKey]);
 
   // Data loaded while the classification ran lacks cleanup candidates:
   // reload it once the classification is done.
@@ -296,7 +300,6 @@ export function useGduModelState() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const effectiveApparent = apparent ?? status?.showApparentSize ?? false;
   const useSIPrefix = status?.useSIPrefix ?? false;
   const children = nodeResp?.children ?? [];
 
