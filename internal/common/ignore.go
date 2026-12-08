@@ -64,18 +64,20 @@ func compileIgnoreFragments(fragments []string) (*regexp.Regexp, error) {
 
 // ignoreDirPathSet returns the set of the paths of the directories to leave
 // out, each also in its absolute or relative form, so that it matches however
-// the scanned path is spelled.
+// the scanned path is spelled. The paths are cleaned first, so a trailing
+// separator or, on Windows, forward slashes still match the scanned path.
 func ignoreDirPathSet(paths []string) map[string]struct{} {
 	set := make(map[string]struct{}, len(paths)*2)
 	for _, path := range paths {
-		set[path] = struct{}{}
+		path = filepath.Clean(path)
+		set[dirPathKey(path)] = struct{}{}
 		if !filepath.IsAbs(path) {
 			if absPath, err := filepath.Abs(path); err == nil {
-				set[absPath] = struct{}{}
+				set[dirPathKey(absPath)] = struct{}{}
 			}
 		} else {
 			if relPath, err := filepath.Rel("/", path); err == nil {
-				set[relPath] = struct{}{}
+				set[dirPathKey(relPath)] = struct{}{}
 			}
 		}
 	}
@@ -153,15 +155,16 @@ func IgnorePattern(patterns []string, ignoreFile, gitignoreFile string, roots []
 func (ui *UI) IgnoreOtherDevices(paths []string) {
 	ui.otherDevices = make(map[string]struct{}, len(paths))
 	for _, path := range paths {
-		ui.otherDevices[path] = struct{}{}
+		ui.otherDevices[dirPathKey(path)] = struct{}{}
 	}
 }
 
 // ShouldDirBeIgnored returns true if given path should be ignored
 func (ui *UI) ShouldDirBeIgnored(name, path string) bool {
-	_, shouldIgnore := ui.IgnoreDirPaths[path]
+	key := dirPathKey(path)
+	_, shouldIgnore := ui.IgnoreDirPaths[key]
 	if !shouldIgnore {
-		_, shouldIgnore = ui.otherDevices[path]
+		_, shouldIgnore = ui.otherDevices[key]
 	}
 	if shouldIgnore {
 		slog.Info("directory ignored", "path", path)

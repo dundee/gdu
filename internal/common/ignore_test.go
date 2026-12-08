@@ -63,6 +63,17 @@ func TestIgnoreByAbsPath(t *testing.T) {
 	assert.False(t, shouldBeIgnored("xxx", "/xxx"))
 }
 
+// A directory given with a trailing separator is the same directory.
+func TestIgnoreByAbsPathWithTrailingSeparator(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "abc")
+	ui := newTestUI()
+	ui.SetIgnoreDirPaths([]string{dir + string(filepath.Separator)})
+	shouldBeIgnored := ui.CreateIgnoreFunc()
+
+	assert.True(t, shouldBeIgnored("abc", dir))
+	assert.False(t, shouldBeIgnored("abcd", dir+"d"))
+}
+
 func TestIgnoreByPattern(t *testing.T) {
 	ui := newTestUI()
 	err := ui.SetIgnoreDirPatterns([]string{"/[abc]+"})

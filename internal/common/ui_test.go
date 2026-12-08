@@ -74,7 +74,7 @@ func TestNewUI(t *testing.T) {
 	})
 
 	assert.Equal(t, a, ui.Analyzer)
-	assert.Contains(t, ui.IgnoreDirPaths, "/data/abc")
+	assert.True(t, ui.ShouldDirBeIgnored("abc", "/data/abc"))
 	assert.Equal(t, []string{"go"}, ui.IncludeTypes)
 	assert.Equal(t, []string{"txt"}, ui.IgnoreTypes)
 	assert.True(t, ui.UseColors && ui.ShowProgress && ui.ShowApparentSize && ui.ShowRelativeSize && ui.UseSIPrefix)
