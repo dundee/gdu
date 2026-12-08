@@ -340,6 +340,17 @@ describe('treemap actions', () => {
     expect(screen.getByText('Reveal selected item')).toBeTruthy();
   });
 
+  it('asks for the order of the size metric being shown', async () => {
+    render(<App />);
+    const toggle = await screen.findByRole('button', { name: 'Disk usage' });
+    await waitFor(() => expect(api.fetchNode).toHaveBeenLastCalledWith(root, 'size', 'desc'));
+
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(api.fetchNode).toHaveBeenLastCalledWith(root, 'apparentSize', 'desc'),
+    );
+  });
+
   it('opens a directory only on double-click', async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Treemap' }));

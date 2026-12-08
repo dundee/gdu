@@ -316,6 +316,8 @@ func parseSort(sortParam, orderParam string) (fs.SortBy, fs.SortOrder) {
 		sortBy = fs.SortByMtime
 	case "size", "":
 		sortBy = fs.SortBySize
+	case "apparentSize":
+		sortBy = fs.SortByApparentSize
 	}
 
 	const sortOrderAsc = "asc"

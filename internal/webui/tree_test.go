@@ -167,12 +167,27 @@ func TestParseSort(t *testing.T) {
 		{"itemCount", "desc", fs.SortByItemCount, fs.SortDesc},
 		{"mtime", "asc", fs.SortByMtime, fs.SortAsc},
 		{"size", "asc", fs.SortBySize, fs.SortAsc},
+		{"apparentSize", "desc", fs.SortByApparentSize, fs.SortDesc},
 	}
 	for _, c := range cases {
 		gotBy, gotOrder := parseSort(c.sort, c.order)
 		assert.Equalf(t, c.wantBy, gotBy, "parseSort(%q,%q) by", c.sort, c.order)
 		assert.Equalf(t, c.wantOrder, gotOrder, "parseSort(%q,%q) order", c.sort, c.order)
 	}
+}
+
+func TestNodeChildrenSortedByApparentSize(t *testing.T) {
+	dir := &analyze.Dir{File: &analyze.File{Name: "root"}}
+	// sparse is larger by apparent size, dense is larger by disk usage
+	dir.AddFile(&analyze.File{Name: "dense", Size: 5000, Usage: 8192, Parent: dir})
+	dir.AddFile(&analyze.File{Name: "sparse", Size: 1000000, Usage: 4096, Parent: dir})
+
+	sortBy, order := parseSort("apparentSize", "desc")
+	resp := buildNodeResponse(dir, sortBy, order, nil)
+
+	require.Len(t, resp.Children, 2)
+	assert.Equal(t, "sparse", resp.Children[0].Name)
+	assert.Equal(t, "dense", resp.Children[1].Name)
 }
 
 func TestToNodeJSONFlag(t *testing.T) {
