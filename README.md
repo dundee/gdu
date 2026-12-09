@@ -59,7 +59,7 @@ Flags:
       --exclusive-size                 Linux and macOS only: report file usage as the bytes not shared with other files (reflinks, APFS clones), i.e. what deleting them frees
   -L, --follow-symlinks                Follow symlinks for files, i.e. show the size of the file to which symlink points to (symlinks to directories are not followed)
   -h, --help                           help for gdu
-  -i, --ignore-dirs strings            Paths to ignore (separated by comma). Can be absolute or relative to current directory (default [/proc,/dev,/sys,/run])
+  -i, --ignore-dirs strings            Paths to ignore (separated by comma). Can be absolute or relative to current directory (default [/proc,/dev,/sys,/run]; none on Windows)
   -I, --ignore-dirs-pattern strings    Path patterns to ignore (separated by comma)
   -X, --ignore-from string             Read path patterns to ignore from file
   -G, --ignore-from-gitignore string   Read directories to ignore from file with .gitignore-style patterns

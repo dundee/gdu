@@ -40,6 +40,7 @@ To scan a directory named completion, specify **./completion**.
 **-i**, **\--ignore-dirs**=\[/proc,/dev,/sys,/run\]
     Paths to ignore (separated by comma).
     Supports both absolute and relative paths.
+    No paths are ignored by default on Windows.
 
 **-I**, **\--ignore-dirs-pattern**
     Path patterns to ignore (separated by comma).
