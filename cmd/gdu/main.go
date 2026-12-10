@@ -25,6 +25,16 @@ const (
 	selfUpdateTimeout = 5 * time.Minute
 )
 
+// defaultIgnoreDirs are the directories left out unless --ignore-dirs says
+// otherwise: the virtual filesystems of a Unix system. Windows has none, and
+// there /dev would be read as C:\dev, leaving out a real folder of that name.
+func defaultIgnoreDirs(goos string) []string {
+	if goos == osWindows {
+		return []string{}
+	}
+	return []string{"/proc", "/dev", "/sys", "/run"}
+}
+
 var (
 	af        *app.Flags
 	configErr error
@@ -65,7 +75,7 @@ func init() {
 	flags.StringSliceVarP(&af.TypeFilter, "type", "T", []string{}, "File types to include (e.g., --type yaml,json)")
 	flags.StringSliceVarP(&af.ExcludeTypeFilter, "exclude-type", "E", []string{}, "File types to exclude (e.g., --exclude-type yaml,json)")
 	flags.Int64Var(&af.MinSize, "min-size", 0, "Ignore files smaller than this size in bytes and directories without matches")
-	flags.StringSliceVarP(&af.IgnoreDirs, "ignore-dirs", "i", []string{"/proc", "/dev", "/sys", "/run"},
+	flags.StringSliceVarP(&af.IgnoreDirs, "ignore-dirs", "i", defaultIgnoreDirs(runtime.GOOS),
 		"Paths to ignore (separated by comma). Can be absolute or relative to current directory")
 	flags.StringSliceVarP(&af.IgnoreDirPatterns, "ignore-dirs-pattern", "I", []string{},
 		"Path patterns to ignore (separated by comma)")

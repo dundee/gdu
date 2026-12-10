@@ -28,7 +28,7 @@ Export all info into file as JSON
 
 #### `ignore-dirs`
 
-Paths to ignore (separated by comma). Can be absolute (like `/proc`) or relative to the current working directory (like `node_modules`). Default values are [/proc,/dev,/sys,/run].
+Paths to ignore (separated by comma). Can be absolute (like `/proc`) or relative to the current working directory (like `node_modules`). Default values are [/proc,/dev,/sys,/run]; on Windows there are none, since `/dev` would mean a real `C:\dev` folder there.
 
 #### `ignore-dir-patterns`
 
