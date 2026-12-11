@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 
 	"github.com/dundee/gdu/v6/pkg/fs"
-	"github.com/rivo/tview"
 )
 
 func (ui *UI) queueForDeletion(targets []deleteTarget, action DeleteAction, deleter itemDeleter) {
@@ -37,7 +36,7 @@ func (ui *UI) deleteItem(job deleteQueueItem) {
 
 	target, action := job.target, job.action
 	if err := job.deleter.Delete(target.dir, target.item, action.mode()); err != nil {
-		msg := "Can't " + action.Verb() + " " + tview.Escape(target.item.GetName())
+		msg := "Can't " + action.Verb() + " " + ui.displayText(target.item.GetName())
 		ui.app.QueueUpdateDraw(func() {
 			ui.pages.RemovePage(action.Acting())
 			ui.showErr(msg, err)

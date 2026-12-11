@@ -5,7 +5,6 @@ import (
 
 	"github.com/dundee/gdu/v6/internal/common"
 	"github.com/dundee/gdu/v6/pkg/fs"
-	"github.com/rivo/tview"
 )
 
 const (
@@ -191,13 +190,13 @@ func (ui *UI) formatFileRow(item fs.Item, maxima rowMaxima, marked, ignored bool
 	// Scanned roots are labelled with their absolute path, which already reads
 	// as a path and must not be given another leading separator.
 	if ui.atVirtualRoot() {
-		return row + ui.dirRowStyle(marked, ignored) + tview.Escape(item.GetPath())
+		return row + ui.dirRowStyle(marked, ignored) + ui.displayText(item.GetPath())
 	}
 
 	if item.IsDir() {
 		row += ui.dirRowStyle(marked, ignored) + "/"
 	}
-	row += tview.Escape(item.GetName())
+	row += ui.displayText(item.GetName())
 
 	return row
 }
@@ -219,11 +218,11 @@ func (ui *UI) formatItemName(item fs.Item, marked, ignored bool) string {
 
 	var name string
 	if ui.UseColors && !marked && !ignored {
-		name = "[aqua::b]" + tview.Escape(item.GetName())
+		name = "[aqua::b]" + ui.displayText(item.GetName())
 	} else {
-		name = tview.Escape(item.GetName())
+		name = ui.displayText(item.GetName())
 	}
-	return name + defaultColor + " -> " + tview.Escape(target)
+	return name + defaultColor + " -> " + ui.displayText(target)
 }
 
 // formatCollapsedRow formats a collapsed directory path for display
@@ -241,7 +240,7 @@ func (ui *UI) formatCollapsedRow(
 	}
 
 	// Display the collapsed path (e.g., "a/b/c")
-	row += tview.Escape(collapsedPath.DisplayName)
+	row += ui.displayText(collapsedPath.DisplayName)
 	return row
 }
 

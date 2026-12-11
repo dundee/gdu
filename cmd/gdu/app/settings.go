@@ -153,6 +153,7 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 			NoViewFile:       f.NoViewFile,
 			NoSpawnShell:     f.NoSpawnShell,
 			NoConfirmQuit:    f.NoConfirmQuit,
+			NoBidi:           f.NoBidi,
 			CtrlCQuits:       f.CtrlCQuits,
 			ChangeCwd:        f.ChangeCwd,
 			BrowseParentDirs: f.BrowseParentDirs,

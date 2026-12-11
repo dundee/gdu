@@ -48,7 +48,7 @@ func (ui *UI) showFile() *tview.TextView {
 
 	file := tview.NewTextView()
 	ui.currentDirLabel.SetText("[::b] --- " +
-		tview.Escape(strings.TrimPrefix(path, build.RootPathPrefix)) +
+		ui.displayText(strings.TrimPrefix(path, build.RootPathPrefix)) +
 		" ---").SetDynamicColors(true)
 
 	reported := false

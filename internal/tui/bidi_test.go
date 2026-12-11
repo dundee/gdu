@@ -66,6 +66,17 @@ func TestRightToLeftDirectoryNameIsDrawnInDisplayOrder(t *testing.T) {
 	assert.Truef(t, strings.HasSuffix(row, "/"+molahs), "row %q should end with %q", row, "/"+molahs)
 }
 
+// A path must keep reading from the root on the left; only the letters of
+// each right-to-left directory name are reordered.
+func TestRightToLeftPathKeepsDirectoryOrder(t *testing.T) {
+	ui, _ := createBidiTestUI(t, &config.Settings{})
+
+	assert.Equal(t, "/home/"+molahs+"/"+malo+"/a.txt",
+		ui.displayText("/home/"+shalom+"/"+olam+"/a.txt"))
+	assert.Equal(t, `C:\`+molahs+`\`+malo,
+		ui.displayText(`C:\`+shalom+`\`+olam))
+}
+
 func createBidiTestUI(t *testing.T, settings *config.Settings) (*UI, *analyze.Dir) {
 	t.Helper()
 	simScreen := testapp.CreateSimScreen()
@@ -73,4 +84,21 @@ func createBidiTestUI(t *testing.T, settings *config.Settings) (*UI, *analyze.Di
 
 	ui := CreateUI(testapp.CreateMockedApp(true), simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), settings)
 	return ui, &analyze.Dir{File: &analyze.File{Usage: 10}}
+}
+
+// Terminals such as GNOME Terminal and Konsole reorder right-to-left text
+// themselves, so gdu must be able to leave it alone for them.
+func TestNoBidiLeavesNamesInStoredOrder(t *testing.T) {
+	ui, parent := createBidiTestUI(t, &config.Settings{TUI: config.TUI{NoBidi: true}})
+	file := &analyze.File{Name: shalom + ".txt", Parent: parent, Usage: 10}
+
+	row := ui.formatFileRow(file, rowMaxima{usage: 10}, false, false)
+	assert.Truef(t, strings.HasSuffix(row, shalom+".txt"), "row %q should end with %q", row, shalom+".txt")
+}
+
+func TestVisualOrderDropsDirectionalControls(t *testing.T) {
+	// RIGHT-TO-LEFT OVERRIDE ... POP DIRECTIONAL FORMATTING: the override
+	// is honoured, as a file manager would show it, but the invisible
+	// controls themselves are not drawn
+	assert.Equal(t, "x cba", visualOrder("x \u202eabc\u202c"))
 }

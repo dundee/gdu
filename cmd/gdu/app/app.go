@@ -77,6 +77,7 @@ type Flags struct {
 	Interactive        bool      `yaml:"interactive"`
 	NoProgress         bool      `yaml:"no-progress"`
 	NoUnicode          bool      `yaml:"no-unicode"`
+	NoBidi             bool      `yaml:"no-bidi"`
 	NoCross            bool      `yaml:"no-cross"`
 	NoHidden           bool      `yaml:"no-hidden"`
 	NoDelete           bool      `yaml:"no-delete"`

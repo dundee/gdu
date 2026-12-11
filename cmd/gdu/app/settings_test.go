@@ -146,6 +146,15 @@ func TestSettingsResolveMinSize(t *testing.T) {
 	assert.Equal(t, int64(1024), s.Scan.MinSize)
 }
 
+func TestSettingsResolveNoBidi(t *testing.T) {
+	a := &App{Flags: &Flags{NoBidi: true}}
+
+	s, err := a.settings(nil)
+
+	require.NoError(t, err)
+	assert.True(t, s.TUI.NoBidi)
+}
+
 func TestSettingsRejectNegativeMinSize(t *testing.T) {
 	a := &App{Flags: &Flags{MinSize: -1}}
 

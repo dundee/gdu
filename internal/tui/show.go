@@ -62,7 +62,7 @@ Sort by (twice toggles asc/desc):
 // annotated when a mid-scan preview is being displayed.
 func (ui *UI) currentDirLabelText() string {
 	label := "[::b] --- " +
-		tview.Escape(
+		ui.displayText(
 			strings.TrimPrefix(ui.currentDirPath, build.RootPathPrefix),
 		) +
 		" ---"

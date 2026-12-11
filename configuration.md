@@ -121,6 +121,14 @@ Do not show progress in non-interactive mode
 
 Do not use Unicode symbols (for size bar)
 
+#### `no-bidi`
+
+Leave right-to-left text (Hebrew, Arabic, ...) in stored order. By default
+the interactive mode puts names and paths into display order itself, because
+most terminals draw characters in the order they receive them. Set this for
+terminals that reorder right-to-left text themselves, such as GNOME Terminal,
+Konsole or mlterm; otherwise such names appear reversed there.
+
 #### `no-cross`
 
 Do not cross filesystem boundaries.
