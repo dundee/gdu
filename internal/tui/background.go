@@ -36,7 +36,7 @@ func (ui *UI) deleteItem(job deleteQueueItem) {
 
 	target, action := job.target, job.action
 	if err := job.deleter.Delete(target.dir, target.item, action.mode()); err != nil {
-		msg := "Can't " + action.Verb() + " " + ui.displayText(target.item.GetName())
+		msg := "Can't " + action.Verb() + " " + ui.displayName(target.item.GetName())
 		ui.app.QueueUpdateDraw(func() {
 			ui.pages.RemovePage(action.Acting())
 			ui.showErr(msg, err)

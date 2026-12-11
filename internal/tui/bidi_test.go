@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -81,13 +82,61 @@ func TestRightToLeftPathKeepsDirectoryOrder(t *testing.T) {
 	ui, _ := createBidiTestUI(t, &config.Settings{})
 
 	assert.Equal(t, "/home/"+molahs+"/"+malo+"/a.txt",
-		ui.displayText("/home/"+shalom+"/"+olam+"/a.txt"))
-	assert.Equal(t, `C:\`+molahs+`\`+malo,
-		ui.displayText(`C:\`+shalom+`\`+olam))
+		ui.displayPath("/home/"+shalom+"/"+olam+"/a.txt"))
+	if runtime.GOOS == "windows" {
+		assert.Equal(t, `C:\`+molahs+`\`+malo, ui.displayPath(`C:\`+shalom+`\`+olam))
+	}
+}
+
+// Outside Windows a backslash is an ordinary character of a name, so the
+// name is ordered as a whole.
+func TestBackslashInNameIsNoSeparator(t *testing.T) {
+	ui, _ := createBidiTestUI(t, &config.Settings{})
+
+	assert.Equal(t, malo+`\`+molahs, ui.displayName(shalom+`\`+olam))
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, "/"+malo+`\`+molahs, ui.displayPath("/"+shalom+`\`+olam))
+	}
+}
+
+func TestOnlyRightToLeftTextNeedsReordering(t *testing.T) {
+	assert.False(t, mayHaveRightToLeft("\u65e5\u672c\u8a9e \U0001f600 \u2014 \u00e9t\u00e9.txt"))
+	assert.True(t, mayHaveRightToLeft("a"+shalom))
+	assert.True(t, mayHaveRightToLeft("abc\u202e"))
+}
+
+func TestTerminalsThatReorderThemselvesAreDetected(t *testing.T) {
+	env := func(kv ...string) func(string) string {
+		return func(k string) string {
+			for i := 0; i < len(kv); i += 2 {
+				if kv[i] == k {
+					return kv[i+1]
+				}
+			}
+			return ""
+		}
+	}
+
+	assert.True(t, terminalReordersBidi(env("VTE_VERSION", "7600")))
+	assert.False(t, terminalReordersBidi(env("VTE_VERSION", "5202")), "VTE before 0.58 has no bidi")
+	assert.True(t, terminalReordersBidi(env("KONSOLE_VERSION", "250401")))
+	assert.True(t, terminalReordersBidi(env("MLTERM", "3.9.3")))
+	assert.False(t, terminalReordersBidi(env("TERM", "xterm-256color")))
+}
+
+func TestBidiIsOffInATerminalThatReordersItself(t *testing.T) {
+	clearTerminalEnv(t)
+	t.Setenv("VTE_VERSION", "7600")
+	simScreen := testapp.CreateSimScreen()
+	t.Cleanup(simScreen.Fini)
+	ui := CreateUI(testapp.CreateMockedApp(true), simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
+
+	assert.Equal(t, shalom, ui.displayName(shalom))
 }
 
 func createBidiTestUI(t *testing.T, settings *config.Settings) (*UI, *analyze.Dir) {
 	t.Helper()
+	clearTerminalEnv(t)
 	simScreen := testapp.CreateSimScreen()
 	t.Cleanup(simScreen.Fini)
 
@@ -111,4 +160,13 @@ func TestVisualOrderIgnoresDirectionalControls(t *testing.T) {
 	// RIGHT-TO-LEFT OVERRIDE ... POP DIRECTIONAL FORMATTING
 	assert.Equal(t, "x abc", visualOrder("x \u202eabc\u202c"))
 	assert.Equal(t, "invoicefdp.exe", visualOrder("invoice\u202efdp.exe"))
+}
+
+// clearTerminalEnv hides the terminal gdu's tests run in, which may reorder
+// right-to-left text itself.
+func clearTerminalEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"VTE_VERSION", "KONSOLE_VERSION", "MLTERM"} {
+		t.Setenv(k, "")
+	}
 }

@@ -190,13 +190,13 @@ func (ui *UI) formatFileRow(item fs.Item, maxima rowMaxima, marked, ignored bool
 	// Scanned roots are labelled with their absolute path, which already reads
 	// as a path and must not be given another leading separator.
 	if ui.atVirtualRoot() {
-		return row + ui.dirRowStyle(marked, ignored) + ui.displayText(item.GetPath())
+		return row + ui.dirRowStyle(marked, ignored) + ui.displayPath(item.GetPath())
 	}
 
 	if item.IsDir() {
 		row += ui.dirRowStyle(marked, ignored) + "/"
 	}
-	row += ui.displayText(item.GetName())
+	row += ui.displayName(item.GetName())
 
 	return row
 }
@@ -218,11 +218,11 @@ func (ui *UI) formatItemName(item fs.Item, marked, ignored bool) string {
 
 	var name string
 	if ui.UseColors && !marked && !ignored {
-		name = "[aqua::b]" + ui.displayText(item.GetName())
+		name = "[aqua::b]" + ui.displayName(item.GetName())
 	} else {
-		name = ui.displayText(item.GetName())
+		name = ui.displayName(item.GetName())
 	}
-	return name + defaultColor + " -> " + ui.displayText(target)
+	return name + defaultColor + " -> " + ui.displayPath(target)
 }
 
 // formatCollapsedRow formats a collapsed directory path for display
@@ -240,7 +240,7 @@ func (ui *UI) formatCollapsedRow(
 	}
 
 	// Display the collapsed path (e.g., "a/b/c")
-	row += ui.displayText(collapsedPath.DisplayName)
+	row += ui.displayPath(collapsedPath.DisplayName)
 	return row
 }
 

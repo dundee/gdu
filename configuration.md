@@ -125,9 +125,10 @@ Do not use Unicode symbols (for size bar)
 
 Leave right-to-left text (Hebrew, Arabic, ...) in stored order. By default
 the interactive mode puts names and paths into display order itself, because
-most terminals draw characters in the order they receive them. Set this for
-terminals that reorder right-to-left text themselves, such as GNOME Terminal,
-Konsole or mlterm; otherwise such names appear reversed there.
+most terminals draw characters in the order they receive them. It leaves the
+text alone by itself in terminals known to reorder it: VTE 0.58 and later
+(GNOME Terminal and others), Konsole and mlterm. Set this for another terminal
+that reorders right-to-left text, where names would otherwise appear reversed.
 
 #### `no-cross`
 
