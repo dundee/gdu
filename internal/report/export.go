@@ -127,6 +127,18 @@ func exportedDir(dir fs.Item) *analyze.Dir {
 		ItemCount: dir.GetItemCount(),
 		Dev:       analyze.Device(dir),
 	}
+	switch d := dir.(type) {
+	case *analyze.Dir:
+		copied.OwnUsage = d.OwnUsage
+	case *analyze.StoredDir:
+		copied.OwnUsage = d.OwnUsage
+	case *analyze.SqliteItem:
+		ownUsage := d.GetUsage()
+		for child := range d.GetFiles(fs.SortBySize, fs.SortDesc) {
+			ownUsage -= child.GetUsage()
+		}
+		copied.OwnUsage = max(ownUsage, 0)
+	}
 	copied.SetMtime(dir.GetMtime())
 	return copied
 }
