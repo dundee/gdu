@@ -29,6 +29,9 @@ const (
 	olam   = ayin + vav + lamed + finMem // "world"
 	molahs = finMem + vav + lamed + shin // shalom as a terminal must draw it
 	malo   = finMem + lamed + vav + ayin // olam as a terminal must draw it
+
+	marhaba = "\u0645\u0631\u062d\u0628\u0627" // Arabic "hello"
+	abhram  = "\u0627\u0628\u062d\u0631\u0645" // marhaba as a terminal must draw it
 )
 
 // Terminals draw cells left to right in the order they are written, so a
@@ -50,6 +53,13 @@ func TestRightToLeftNamesAreDrawnInDisplayOrder(t *testing.T) {
 		{"number then extension", shalom + " 001.jpg", "001 " + molahs + ".jpg"},
 		{"number glued to the word", shalom + "2024.pdf", "2024" + molahs + ".pdf"},
 		{"decimal number", shalom + " 1.5.txt", "1.5 " + molahs + ".txt"},
+		{"percent after a number", shalom + " 50%.txt", "50% " + molahs + ".txt"},
+		{"currency before a number", shalom + " $5.txt", "$5 " + molahs + ".txt"},
+		{"plus between numbers", shalom + " 1+2.txt", "1+2 " + molahs + ".txt"},
+		// FriBidi also gives the Arabic letters their joined forms, which is
+		// the terminal's job; only the order is compared
+		{"arabic digits with a separator", marhaba + " \u0661\u0662,\u0663\u0664.txt",
+			"\u0661\u0662,\u0663\u0664 " + abhram + ".txt"},
 		{"angle bracket is mirrored", alef + " <" + bet + ">", bet + "> " + alef + ">"},
 		{"guillemets are mirrored", alef + " \u00ab" + bet + "\u00bb " + gimel,
 			gimel + " \u00ab" + bet + "\u00bb " + alef},
@@ -132,6 +142,18 @@ func TestBidiIsOffInATerminalThatReordersItself(t *testing.T) {
 	ui := CreateUI(testapp.CreateMockedApp(true), simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
 
 	assert.Equal(t, shalom, ui.displayName(shalom))
+}
+
+func TestRightToLeftSymlinkAndTargetAreDrawnInDisplayOrder(t *testing.T) {
+	ui, parent := createBidiTestUI(t, &config.Settings{})
+	ui.UseColors = false
+	ui.showSymlinkTarget = true
+	link := &analyze.File{Name: shalom, Parent: parent, Usage: 4, Flag: '@'}
+	link.SetSymlinkTarget(olam + "/" + shalom)
+
+	row := ui.formatFileRow(link, rowMaxima{usage: 10}, false, false)
+	want := molahs + "[-::] -> " + malo + "/" + molahs
+	assert.Truef(t, strings.HasSuffix(row, want), "row %q should end with %q", row, want)
 }
 
 func createBidiTestUI(t *testing.T, settings *config.Settings) (*UI, *analyze.Dir) {
