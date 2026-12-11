@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dundee/gdu/v6/internal/testdev"
+	"github.com/gdamore/tcell/v2"
 	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/device"
 	"github.com/stretchr/testify/assert"
@@ -78,6 +79,31 @@ func TestSettingsDisplayFollowsTheFrontend(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, tc.colors, s.Display.Colors, "%+v tty=%v", tc.flags, tc.istty)
 		assert.Equal(t, tc.progrs, s.Display.Progress, "%+v tty=%v", tc.flags, tc.istty)
+	}
+}
+
+// A terminal whose charset cannot show the size bars, as with a locale that
+// is not UTF-8, is drawn without Unicode, as --no-unicode draws it.
+func TestSettingsDrawWithoutUnicodeOnATerminalThatCannotShowIt(t *testing.T) {
+	for _, tc := range []struct {
+		charset   string
+		flags     Flags
+		noUnicode bool
+	}{
+		{"UTF-8", Flags{}, false},
+		{"UTF-8", Flags{NoUnicode: true}, true},
+		{"US-ASCII", Flags{}, true},
+	} {
+		screen := tcell.NewSimulationScreen(tc.charset)
+		require.NoError(t, screen.Init())
+		a := &App{Flags: &tc.flags, Screen: screen}
+
+		s, err := a.settings(nil)
+		screen.Fini()
+
+		require.NoError(t, err)
+		assert.Equal(t, tc.noUnicode, s.Display.NoUnicode, "%s %+v", tc.charset, tc.flags)
+		assert.Equal(t, tc.noUnicode, s.TUI.Style.OldSizeBar, "%s %+v", tc.charset, tc.flags)
 	}
 }
 
