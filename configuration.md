@@ -274,6 +274,25 @@ The value is the path to the shell executable; arguments are not supported. An e
 shell: /usr/bin/fish
 ```
 
+On Unix, use an executable wrapper if your shell needs arguments. For example,
+to give Bash sessions opened by gdu a separate startup file, save the following
+as `~/.local/bin/gdu-bash` and run `chmod +x ~/.local/bin/gdu-bash`:
+
+```sh
+#!/bin/sh
+exec /bin/bash --rcfile "$HOME/.gdu_bashrc" -i
+```
+
+Then set `shell: /home/your-user/.local/bin/gdu-bash` in your gdu configuration,
+using your wrapper's absolute path. Bash reads `~/.gdu_bashrc` instead of
+`~/.bashrc`. To keep your usual settings and distinguish this shell, put this
+in `~/.gdu_bashrc`:
+
+```bash
+[ ! -r "$HOME/.bashrc" ] || . "$HOME/.bashrc"
+PS1='[gdu] \w\$ '
+```
+
 #### `browse-parent-dirs`
 
 Allow navigating above the launch directory by pressing the left arrow key. When enabled, pressing left at the top-level directory will rescan and open its parent directory. Disabled by default.
