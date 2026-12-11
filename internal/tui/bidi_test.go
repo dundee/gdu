@@ -16,6 +16,7 @@ import (
 const (
 	alef   = "\u05d0"
 	bet    = "\u05d1"
+	gimel  = "\u05d2"
 	shin   = "\u05e9"
 	lamed  = "\u05dc"
 	vav    = "\u05d5"
@@ -30,7 +31,8 @@ const (
 )
 
 // Terminals draw cells left to right in the order they are written, so a
-// right-to-left name must reach them already in display order.
+// right-to-left name must reach them already in display order. The expected
+// values are what GNU FriBidi 1.0.16 gives for a left-to-right paragraph.
 func TestRightToLeftNamesAreDrawnInDisplayOrder(t *testing.T) {
 	tests := []struct {
 		desc  string
@@ -44,6 +46,13 @@ func TestRightToLeftNamesAreDrawnInDisplayOrder(t *testing.T) {
 			"report " + malo + " " + molahs + ".pdf"},
 		{"vowel mark stays after its letter", shin + qamats + lamed, lamed + shin + qamats},
 		{"brackets are mirrored", alef + " (" + bet + ")", "(" + bet + ") " + alef},
+		{"number then extension", shalom + " 001.jpg", "001 " + molahs + ".jpg"},
+		{"number glued to the word", shalom + "2024.pdf", "2024" + molahs + ".pdf"},
+		{"decimal number", shalom + " 1.5.txt", "1.5 " + molahs + ".txt"},
+		{"angle bracket is mirrored", alef + " <" + bet + ">", bet + "> " + alef + ">"},
+		{"guillemets are mirrored", alef + " \u00ab" + bet + "\u00bb " + gimel,
+			gimel + " \u00ab" + bet + "\u00bb " + alef},
+		{"each line is ordered on its own", shalom + "\n" + olam, molahs + "\n" + malo},
 		{"latin only is unchanged", "Aaa (bbb) 12.txt", "Aaa (bbb) 12.txt"},
 	}
 
@@ -96,9 +105,10 @@ func TestNoBidiLeavesNamesInStoredOrder(t *testing.T) {
 	assert.Truef(t, strings.HasSuffix(row, shalom+".txt"), "row %q should end with %q", row, shalom+".txt")
 }
 
-func TestVisualOrderDropsDirectionalControls(t *testing.T) {
-	// RIGHT-TO-LEFT OVERRIDE ... POP DIRECTIONAL FORMATTING: the override
-	// is honoured, as a file manager would show it, but the invisible
-	// controls themselves are not drawn
-	assert.Equal(t, "x cba", visualOrder("x \u202eabc\u202c"))
+// Explicit direction controls are dropped rather than obeyed: a name such as
+// "invoice<RLO>fdp.exe" must not pass for a PDF in a tool that deletes files.
+func TestVisualOrderIgnoresDirectionalControls(t *testing.T) {
+	// RIGHT-TO-LEFT OVERRIDE ... POP DIRECTIONAL FORMATTING
+	assert.Equal(t, "x abc", visualOrder("x \u202eabc\u202c"))
+	assert.Equal(t, "invoicefdp.exe", visualOrder("invoice\u202efdp.exe"))
 }
