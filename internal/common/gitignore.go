@@ -10,6 +10,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // gitignorePatterns are the patterns of a .gitignore-style file. Those naming
@@ -35,7 +36,7 @@ func readGitignoreFile(ignoreFile string, scanRoots []string) (patterns gitignor
 
 	scanner := bufio.NewScanner(file)
 	for lineNo := 1; scanner.Scan(); lineNo++ {
-		pattern := strings.TrimSpace(scanner.Text())
+		pattern := trimGitignoreLine(scanner.Text())
 		if pattern == "" || strings.HasPrefix(pattern, "#") {
 			continue
 		}
@@ -59,6 +60,24 @@ func readGitignoreFile(ignoreFile string, scanRoots []string) (patterns gitignor
 	}
 
 	return patterns, scanner.Err()
+}
+
+// trimGitignoreLine removes the leading and trailing whitespace of a line of
+// a .gitignore-style file, except that, as in git, a trailing space escaped
+// with a backslash (foo\ ) is kept as part of the pattern.
+func trimGitignoreLine(line string) string {
+	line = strings.TrimLeftFunc(line, unicode.IsSpace)
+	end := 0
+	for i := 0; i < len(line); i++ {
+		switch {
+		case line[i] == '\\' && i+1 < len(line):
+			i++ // the escaped char is part of the pattern, even a space
+		case strings.IndexByte(" \t\r\v\f", line[i]) >= 0:
+			continue
+		}
+		end = i + 1
+	}
+	return line[:end]
 }
 
 // gitignoreClass is a character class gitignoreTail takes: no escapes, no

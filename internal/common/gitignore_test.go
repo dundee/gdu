@@ -326,3 +326,28 @@ func TestGitignoreCombinesWithOtherPatternSources(t *testing.T) {
 	assert.True(t, shouldBeIgnored("node_modules", "/a/node_modules"))
 	assert.False(t, shouldBeIgnored("xxx", "/xxx"))
 }
+
+func TestSetIgnoreFromGitignoreTrailingSpaces(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".gitignore")
+	// as in git, unescaped trailing spaces are dropped, and a trailing space
+	// escaped with a backslash is part of the name
+	content := "build   \nfoo\\ \nbar\\ \\  \r\nà\t\n"
+	err := os.WriteFile(path, []byte(content), 0o600)
+	assert.Nil(t, err)
+
+	ui := newTestUI()
+	err = ui.SetIgnoreFromGitignoreFile(path, []string{"/scan/root"})
+	assert.Nil(t, err)
+	shouldBeIgnored := ui.CreateIgnoreFunc()
+
+	assert.True(t, shouldBeIgnored("build", "/scan/root/build"))
+	assert.False(t, shouldBeIgnored("build   ", "/scan/root/build   "))
+	assert.True(t, shouldBeIgnored("foo ", "/scan/root/a/foo "))
+	assert.False(t, shouldBeIgnored("foo", "/scan/root/a/foo"))
+	assert.False(t, shouldBeIgnored(`foo\`, `/scan/root/a/foo\`))
+	assert.True(t, shouldBeIgnored("bar  ", "/scan/root/bar  "))
+	assert.False(t, shouldBeIgnored("bar ", "/scan/root/bar "))
+	assert.False(t, shouldBeIgnored("bar   ", "/scan/root/bar   "))
+	assert.True(t, shouldBeIgnored("à", "/scan/root/à"))
+}
