@@ -78,6 +78,11 @@ type walkNode[D any] struct {
 // sequence, and returns the sink's handle of path. Progress is reported on a
 // as it goes.
 func walkTree[D any](a *BaseAnalyzer, s *scan, sink dirSink[D], path string, parallel bool) D {
+	if s.opts.FollowSymlinks {
+		// the tree a symlink is followed in, to tell a link to a file of the
+		// tree from a link to a file outside it
+		s.root = resolvedRoot(path)
+	}
 	w := &walker[D]{a: a, scan: s, sink: sink}
 	if parallel {
 		// sized now rather than at start-up, so that it follows --max-cores

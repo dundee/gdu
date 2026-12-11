@@ -22,33 +22,58 @@ func readSymlinkTarget(mode os.FileMode, path string) string {
 	return target
 }
 
-func followSymlink(path string, gitAnnexedSize bool) (tInfo os.FileInfo, err error) {
+// followSymlink returns the file a symlink points to, and the path it resolves
+// to, which is empty when the link could not be resolved.
+func followSymlink(path string, gitAnnexedSize bool) (tInfo os.FileInfo, resolved string, err error) {
 	target, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		target, err = os.Readlink(path)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if gitAnnexedSize && strings.Contains(target, ".git/annex/objects") {
 			tInfo, err = os.Lstat(path)
 			if err != nil {
-				return nil, err
+				return nil, "", err
 			}
 
 			name := filepath.Base(target)
 			tInfo = annex.AnnexedFileInfo(tInfo, name)
-			return tInfo, nil
+			return tInfo, "", nil
 		}
 	}
 
 	tInfo, err = os.Lstat(target)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	if tInfo.IsDir() {
-		return nil, nil
+		return nil, "", nil
 	}
 
-	return tInfo, nil
+	return tInfo, target, nil
+}
+
+// resolvedRoot returns the absolute path of the scanned directory, with the
+// symlinks of its own path resolved, or an empty string when it cannot be
+// resolved.
+func resolvedRoot(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return ""
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return ""
+	}
+	return resolved
+}
+
+// withinTree reports whether the resolved path lies at or below root.
+func withinTree(root, path string) bool {
+	if root == "" || path == "" {
+		return false
+	}
+	return path == root || strings.HasPrefix(path, root+string(filepath.Separator))
 }

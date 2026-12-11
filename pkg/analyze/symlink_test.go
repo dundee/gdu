@@ -160,16 +160,111 @@ func TestFollowSymlinkErr(t *testing.T) {
 		"test_dir/some_dir")
 	assert.Nil(t, err)
 
-	_, err = followSymlink("xxx", false)
+	_, _, err = followSymlink("xxx", false)
 	assert.ErrorContains(t, err, "no such file or directory")
 
-	_, err = followSymlink("test_dir/nested/file3", false)
+	_, _, err = followSymlink("test_dir/nested/file3", false)
 	assert.ErrorContains(t, err, "no such file or directory")
 
-	_, err = followSymlink("test_dir/nested/file3", true)
+	_, _, err = followSymlink("test_dir/nested/file3", true)
 	assert.NoError(t, err)
 
-	res, err := followSymlink("test_dir/some_dir", true)
+	res, _, err := followSymlink("test_dir/some_dir", true)
 	assert.Equal(t, nil, res)
 	assert.NoError(t, err)
+}
+
+// optsAnalyzer builds a fresh analyzer that returns the full tree, with the
+// given options.
+type optsAnalyzer struct {
+	name    string
+	analyze func(path string, opts Options) fs.Item
+}
+
+func symlinkOptsAnalyzers() []optsAnalyzer {
+	return []optsAnalyzer{
+		{"parallel", func(path string, opts Options) fs.Item {
+			return CreateAnalyzer().AnalyzeDir(context.Background(), path, opts)
+		}},
+		{"sequential", func(path string, opts Options) fs.Item {
+			return CreateSeqAnalyzer().AnalyzeDir(context.Background(), path, opts)
+		}},
+		{"top dir", func(path string, opts Options) fs.Item {
+			return CreateTopDirAnalyzer().AnalyzeDir(context.Background(), path, opts)
+		}},
+	}
+}
+
+// findItem locates the item named name anywhere in the analyzed tree.
+func findItem(item fs.Item, name string) fs.Item {
+	if item.GetName() == name {
+		return item
+	}
+	for child := range item.GetFiles(fs.SortByName, fs.SortAsc) {
+		if found := findItem(child, name); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// TestFollowSymlinkIntoTreeCountsOnce checks that a symlink to a file inside
+// the scanned tree does not add that file's bytes to the totals a second time.
+// du counts a file once with or without -L, and gdu's totals are disk usage, so
+// the link stays a link and the file is counted at its own path.
+func TestFollowSymlinkIntoTreeCountsOnce(t *testing.T) {
+	opts := Options{
+		IgnoreDir:      func(_, _ string) bool { return false },
+		IgnoreFile:     func(_ string) bool { return false },
+		FollowSymlinks: true,
+	}
+	for _, tc := range symlinkOptsAnalyzers() {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			target := filepath.Join(dir, "target.bin")
+			err := os.WriteFile(target, make([]byte, 1<<20), 0o600)
+			assert.Nil(t, err)
+			linkPath := filepath.Join(dir, "link.bin")
+			assert.Nil(t, os.Symlink("target.bin", linkPath))
+
+			withLink := tc.analyze(dir, opts)
+			link := findItem(withLink, "link.bin")
+			assert.NotNil(t, link, "the link should still be in the tree")
+			assert.Zero(t, link.GetUsage(), "the link should not count the bytes of the file")
+			targetItem := findItem(withLink, "target.bin")
+			assert.NotNil(t, targetItem)
+			assert.NotZero(t, targetItem.GetUsage(), "the file should still be counted")
+
+			assert.Nil(t, os.Remove(linkPath))
+			withoutLink := tc.analyze(dir, opts)
+			assert.Equal(t, withoutLink.GetUsage(), withLink.GetUsage(),
+				"the link should not change the disk usage of the tree")
+		})
+	}
+}
+
+// TestFollowSymlinkOutsideTreeIsFollowed checks that a link to a file outside
+// the scanned tree is still followed: nothing else counts that file.
+func TestFollowSymlinkOutsideTreeIsFollowed(t *testing.T) {
+	opts := Options{
+		IgnoreDir:      func(_, _ string) bool { return false },
+		IgnoreFile:     func(_ string) bool { return false },
+		FollowSymlinks: true,
+	}
+	for _, tc := range symlinkOptsAnalyzers() {
+		t.Run(tc.name, func(t *testing.T) {
+			base := t.TempDir()
+			outside := filepath.Join(base, "outside")
+			assert.Nil(t, os.MkdirAll(outside, 0o755))
+			assert.Nil(t, os.WriteFile(filepath.Join(outside, "big.bin"), make([]byte, 1<<20), 0o600))
+			dir := filepath.Join(base, "tree")
+			assert.Nil(t, os.MkdirAll(dir, 0o755))
+			assert.Nil(t, os.Symlink(filepath.Join("..", "outside", "big.bin"), filepath.Join(dir, "link.bin")))
+
+			tree := tc.analyze(dir, opts)
+			link := findItem(tree, "link.bin")
+			assert.NotNil(t, link)
+			assert.NotZero(t, link.GetUsage(), "a link to a file outside the tree is followed")
+		})
+	}
 }

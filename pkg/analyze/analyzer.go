@@ -59,6 +59,11 @@ type scan struct {
 	// links counts hard-linked files once, for the analyzers that total as
 	// they scan
 	links linkTracker
+	// root is the absolute path of the scanned directory, with the symlinks of
+	// its own path resolved, so that a symlink met in the scan can be told
+	// whether it points into the tree being scanned. It is empty unless
+	// symlinks are followed.
+	root string
 }
 
 // begin starts a scan with opts, which cancelling ctx stops, and resets the

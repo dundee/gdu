@@ -176,7 +176,7 @@ By default, `Ctrl+C` during a scan produces a stopped scan: no new work is sched
 
 #### `follow-symlinks`
 
-Follow symlinks for files, i.e. show the size of the file to which symlink points to (symlinks to directories are not followed)
+Follow symlinks for files, i.e. show the size of the file to which symlink points to (symlinks to directories are not followed). A symlink to a file inside the scanned tree is left as a link and adds nothing to the totals: that file is counted at its own path, so following the link as well would count its bytes twice.
 
 #### `exclusive-size`
 

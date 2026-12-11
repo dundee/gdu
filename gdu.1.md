@@ -86,7 +86,9 @@ To scan a directory named completion, specify **./completion**.
 **-H**, **\--no-hidden**\[=false\] Ignore hidden directories (beginning with dot)
 
 **-L**, **\--follow-symlinks**\[=false\] Follow symlinks for files, i.e. show the
-size of the file to which symlink points to (symlinks to directories are not followed)
+size of the file to which symlink points to (symlinks to directories are not followed).
+A symlink to a file inside the scanned tree is left as a link and adds nothing to the
+totals, since that file is counted at its own path.
 
 **-A**, **\--show-annexed-size**\[=false\] Use apparent size of git-annex'ed files
 in case files are not present locally (real usage is zero)

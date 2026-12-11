@@ -62,11 +62,14 @@ func (s *scan) resolveFile(r *dirReader, dirPath string, d *dirEntry, opts resol
 	}
 	var path string
 	if s.opts.FollowSymlinks && info.mode&os.ModeSymlink != 0 {
-		target, err := followSymlink(joinOnce(&path, dirPath, name), s.opts.AnnexedSize)
+		target, resolved, err := followSymlink(joinOnce(&path, dirPath, name), s.opts.AnnexedSize)
 		if err != nil {
 			return fileEntry{}, false, err
 		}
-		if target != nil {
+		// A link to a file inside the scanned tree stays a link: that file is
+		// counted at its own path, and following the link would count its
+		// bytes a second time in the totals.
+		if target != nil && !withinTree(s.root, resolved) {
 			info = infoOf(target, path)
 		}
 	}
