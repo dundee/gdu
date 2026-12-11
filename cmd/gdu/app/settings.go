@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/dundee/gdu/v6/internal/common"
@@ -113,6 +114,7 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 		colors = colors && a.Istty
 		progress = !f.NoProgress && a.Istty
 	}
+	noUnicode := f.NoUnicode || !a.screenShowsUnicode()
 	fixedUnit := ""
 	if f.ShowInKiB {
 		fixedUnit = "k"
@@ -123,7 +125,7 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 		Display: config.Display{
 			Colors:    colors,
 			Progress:  progress,
-			NoUnicode: f.NoUnicode,
+			NoUnicode: noUnicode,
 			// disk usage is not available on Plan9
 			ApparentSize:  f.ShowApparentSize || runtime.GOOS == "plan9",
 			RelativeSize:  f.ShowRelativeSize,
@@ -148,7 +150,7 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 			TrashCommand: f.TrashCommand,
 		},
 		TUI: config.TUI{
-			Style:            styleSettings(f),
+			Style:            styleSettings(f, noUnicode),
 			Shell:            f.Shell,
 			NoViewFile:       f.NoViewFile,
 			NoSpawnShell:     f.NoSpawnShell,
@@ -215,8 +217,22 @@ func (a *App) scanSettings(paths []string) (config.Scan, error) {
 	return scan, nil
 }
 
-// styleSettings resolves the looks of the terminal UI.
-func styleSettings(f *Flags) config.Style {
+// screenShowsUnicode reports whether the terminal UI's screen can show the
+// Unicode the size bars are drawn with. It can when it writes a Unicode
+// encoding: UTF-8 on Unix, UTF-16LE on the Windows console. With a locale of
+// another charset, such as C or POSIX, each rune the screen cannot encode
+// would be shown as '?'. With no screen there is nothing to ask.
+func (a *App) screenShowsUnicode() bool {
+	if a.Screen == nil {
+		return true
+	}
+	charset := strings.ToLower(strings.NewReplacer("-", "", "_", "").Replace(a.Screen.CharacterSet()))
+	return strings.HasPrefix(charset, "utf")
+}
+
+// styleSettings resolves the looks of the terminal UI, drawn without Unicode
+// when noUnicode is set.
+func styleSettings(f *Flags, noUnicode bool) config.Style {
 	s := f.Style
 	return config.Style{
 		SelectedRowText:       s.SelectedRow.TextColor,
@@ -233,7 +249,7 @@ func styleSettings(f *Flags) config.Style {
 		ResultRowDirectory:    s.ResultRow.DirectoryColor,
 		CurrentItemNameMaxLen: s.ProgressModal.CurrentItemNameMaxLen,
 		ShowDiskProgressBar:   s.ProgressModal.ShowDiskProgressBar,
-		OldSizeBar:            s.UseOldSizeBar || f.NoUnicode,
+		OldSizeBar:            s.UseOldSizeBar || noUnicode,
 		ShowBarPercentage:     s.ShowBarPercentage,
 		ShowItemCountBar:      s.ShowItemCountBar,
 	}

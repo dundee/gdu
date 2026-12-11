@@ -105,7 +105,7 @@ cannot be measured; ignored on other platforms
 **-p**, **\--no-progress**\[=false\] Do not show progress in
 non-interactive mode
 
-**-u**, **\--no-unicode**\[=false\] Do not use Unicode symbols (for size bar)
+**-u**, **\--no-unicode**\[=false\] Do not use Unicode symbols (on by itself when the terminal cannot show them)
 
 **-s**, **\--summarize**\[=false\] Show only a total in non-interactive mode
 

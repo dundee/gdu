@@ -9,6 +9,7 @@ import (
 	"github.com/dundee/gdu/v6/internal/testdev"
 	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/device"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -78,6 +79,39 @@ func TestSettingsDisplayFollowsTheFrontend(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, tc.colors, s.Display.Colors, "%+v tty=%v", tc.flags, tc.istty)
 		assert.Equal(t, tc.progrs, s.Display.Progress, "%+v tty=%v", tc.flags, tc.istty)
+	}
+}
+
+// charsetScreen is a screen writing in charset.
+type charsetScreen struct {
+	tcell.Screen
+	charset string
+}
+
+func (s charsetScreen) CharacterSet() string { return s.charset }
+
+// A terminal whose charset cannot show the size bars, as with a locale that
+// is not UTF-8, is drawn without Unicode, as --no-unicode draws it.
+func TestSettingsDrawWithoutUnicodeOnATerminalThatCannotShowIt(t *testing.T) {
+	for _, tc := range []struct {
+		charset   string
+		flags     Flags
+		noUnicode bool
+	}{
+		{"UTF-8", Flags{}, false},
+		{"utf8", Flags{}, false},
+		{"UTF-16LE", Flags{}, false},
+		{"UTF-8", Flags{NoUnicode: true}, true},
+		{"US-ASCII", Flags{}, true},
+		{"ISO-8859-1", Flags{}, true},
+	} {
+		a := &App{Flags: &tc.flags, Screen: charsetScreen{charset: tc.charset}}
+
+		s, err := a.settings(nil)
+
+		require.NoError(t, err)
+		assert.Equal(t, tc.noUnicode, s.Display.NoUnicode, "%s %+v", tc.charset, tc.flags)
+		assert.Equal(t, tc.noUnicode, s.TUI.Style.OldSizeBar, "%s %+v", tc.charset, tc.flags)
 	}
 }
 

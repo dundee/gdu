@@ -331,3 +331,34 @@ func TestColumnsWidth(t *testing.T) {
 	ui.markedItems[&analyze.File{Name: "marked"}] = struct{}{}
 	assert.Equal(t, 68, ui.columnsWidth())
 }
+
+func TestMarkedWithoutUnicode(t *testing.T) {
+	simScreen := testapp.CreateSimScreen()
+	defer simScreen.Fini()
+
+	app := testapp.CreateMockedApp(true)
+	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{
+		Display: config.Display{NoUnicode: true},
+	})
+	ui.markedItems[&analyze.File{Name: "marked"}] = struct{}{}
+
+	dir := &analyze.Dir{File: &analyze.File{Usage: 10}}
+	file := &analyze.File{Name: "Aaa", Parent: dir, Usage: 10}
+
+	row := ui.formatFileRow(file, rowMaxima{usage: file.GetUsage(), size: file.GetSize()}, true, false)
+	assert.Contains(t, row, "* Aaa")
+	assert.NotContains(t, row, "✓")
+}
+
+func TestPreviewLabelWithoutUnicode(t *testing.T) {
+	simScreen := testapp.CreateSimScreen()
+	defer simScreen.Fini()
+
+	app := testapp.CreateMockedApp(true)
+	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
+	ui.previewing = true
+	assert.Contains(t, ui.currentDirLabelText(), "scanning…")
+
+	ui.noUnicode = true
+	assert.Contains(t, ui.currentDirLabelText(), "scanning...")
+}

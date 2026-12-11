@@ -79,7 +79,7 @@ Flags:
       --no-prefix                      Show sizes as raw numbers without any prefixes (SI or binary) in non-interactive mode
   -p, --no-progress                    Do not show progress in non-interactive mode
       --no-spawn-shell                 Do not allow spawning shell
-  -u, --no-unicode                     Do not use Unicode symbols (for size bar)
+  -u, --no-unicode                     Do not use Unicode symbols (on by itself when the terminal cannot show them)
       --no-view-file                   Do not allow viewing file contents
   -n, --non-interactive                Do not run in interactive mode
       --output-attrs string            Export only selected JSON attributes (name,asize,dsize,shsize,items,mtime,notreg,ino,dev)

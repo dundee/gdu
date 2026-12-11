@@ -119,7 +119,7 @@ Do not show progress in non-interactive mode
 
 #### `no-unicode`
 
-Do not use Unicode symbols (for size bar)
+Do not use Unicode symbols: draw the size bars, progress and marks with ASCII. It is turned on by itself when the terminal cannot show Unicode, as when the locale's charset is not UTF-8.
 
 #### `no-cross`
 
