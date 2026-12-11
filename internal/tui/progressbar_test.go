@@ -141,3 +141,23 @@ func TestProgressObserverShowsTheScannedRoot(t *testing.T) {
 	}
 	assert.Equal(t, " Finalizing... ", ui.progress.GetTitle())
 }
+
+// A terminal that cannot show Unicode gets the bar drawn in ASCII.
+func TestProgressBarDrawASCII(t *testing.T) {
+	simScreen := testapp.CreateSimScreen()
+	require.NoError(t, simScreen.Init())
+	defer simScreen.Fini()
+
+	pb := NewProgressBar()
+	pb.SetASCII(true)
+	pb.SetProgress(50)
+	pb.SetRect(0, 0, 20, 1)
+	pb.Draw(simScreen)
+
+	var row []rune
+	for x := range 14 {
+		r, _, _, _ := simScreen.GetContent(x, 0)
+		row = append(row, r)
+	}
+	assert.Equal(t, "#######-------", string(row))
+}

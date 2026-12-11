@@ -16,6 +16,8 @@ type ProgressBar struct {
 
 	progress int // 0–100
 	useColor bool
+	// ascii draws the bar without Unicode blocks
+	ascii bool
 
 	mu sync.RWMutex
 }
@@ -32,6 +34,15 @@ func (p *ProgressBar) SetUseColor(use bool) *ProgressBar {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.useColor = use
+	return p
+}
+
+// SetASCII controls whether the bar is drawn with ASCII rather than Unicode
+// blocks, for a terminal that cannot show them.
+func (p *ProgressBar) SetASCII(ascii bool) *ProgressBar {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.ascii = ascii
 	return p
 }
 
@@ -57,6 +68,7 @@ func (p *ProgressBar) Draw(screen tcell.Screen) {
 	p.mu.RLock()
 	progress := p.progress
 	useColor := p.useColor
+	ascii := p.ascii
 	p.mu.RUnlock()
 
 	x, y, width, height := p.GetInnerRect()
@@ -81,11 +93,15 @@ func (p *ProgressBar) Draw(screen tcell.Screen) {
 
 	// Render only the middle row; if height > 1 the box padding handles spacing.
 	row := (height - 1) / 2
+	emptyRune, filledRune := '░', '█'
+	if ascii {
+		emptyRune, filledRune = '-', '#'
+	}
 	for col := range barWidth {
-		ch := '░'
+		ch := emptyRune
 		style := emptyStyle
 		if col < filled {
-			ch = '█'
+			ch = filledRune
 			style = filledStyle
 		}
 		screen.SetContent(x+col, y+row, ch, nil, style)

@@ -98,6 +98,7 @@ type UI struct {
 	typeFiltering       bool
 	headerHidden        bool
 	useOldSizeBar       bool
+	noUnicode           bool
 	showBarPercentage   bool
 	showItemCountBar    bool
 	noDelete            bool
@@ -292,6 +293,7 @@ func (ui *UI) apply(s *config.Settings) {
 		ui.currentItemNameMaxLen = style.CurrentItemNameMaxLen
 	}
 	ui.useOldSizeBar = style.OldSizeBar
+	ui.noUnicode = s.Display.NoUnicode
 	ui.showBarPercentage = style.ShowBarPercentage
 	ui.showItemCountBar = style.ShowItemCountBar
 	ui.showDiskProgressBar = style.ShowDiskProgressBar

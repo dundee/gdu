@@ -162,7 +162,7 @@ func (ui *UI) formatColumns(statsItem fs.Item, maxima rowMaxima, marked, ignored
 
 	if len(ui.markedItems) > 0 {
 		if marked {
-			row += string('✓')
+			row += ui.markedRune()
 		} else {
 			row += " "
 		}
@@ -275,4 +275,12 @@ func (ui *UI) formatSize(size int64, reverseColor, transparentBg bool) string {
 func (ui *UI) formatCount(count int64) string {
 	val, unit := common.SplitCount(count)
 	return val + defaultColor + unit
+}
+
+// markedRune returns the mark of a marked row.
+func (ui *UI) markedRune() string {
+	if ui.noUnicode {
+		return "*"
+	}
+	return "✓"
 }
