@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/dundee/gdu/v6/internal/common"
@@ -217,12 +218,16 @@ func (a *App) scanSettings(paths []string) (config.Scan, error) {
 }
 
 // screenShowsUnicode reports whether the terminal UI's screen can show the
-// Unicode the size bars are drawn with, which it cannot when the locale's
-// charset is not UTF-8: each rune it cannot encode would be shown as '?'. A
-// partial block is asked about, as terminfo often maps the full block to a
-// fallback of its own. With no screen there is nothing to ask.
+// Unicode the size bars are drawn with. It can when it writes a Unicode
+// encoding: UTF-8 on Unix, UTF-16LE on the Windows console. With a locale of
+// another charset, such as C or POSIX, each rune the screen cannot encode
+// would be shown as '?'. With no screen there is nothing to ask.
 func (a *App) screenShowsUnicode() bool {
-	return a.Screen == nil || a.Screen.CanDisplay('\u258F', false)
+	if a.Screen == nil {
+		return true
+	}
+	charset := strings.ToLower(strings.NewReplacer("-", "", "_", "").Replace(a.Screen.CharacterSet()))
+	return strings.HasPrefix(charset, "utf")
 }
 
 // styleSettings resolves the looks of the terminal UI, drawn without Unicode

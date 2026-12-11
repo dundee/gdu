@@ -154,10 +154,10 @@ func TestProgressBarDrawASCII(t *testing.T) {
 	pb.SetRect(0, 0, 20, 1)
 	pb.Draw(simScreen)
 
-	var row []rune
+	var row string
 	for x := range 14 {
-		r, _, _, _ := simScreen.GetContent(x, 0)
-		row = append(row, r)
+		str, _, _ := simScreen.Get(x, 0)
+		row += str
 	}
-	assert.Equal(t, "#######-------", string(row))
+	assert.Equal(t, "#######-------", row)
 }
