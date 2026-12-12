@@ -189,6 +189,20 @@ func TestSettingsResolveNoBidi(t *testing.T) {
 	assert.True(t, s.Display.NoBidi)
 }
 
+// Printed output that is no terminal is data for other programs, which must
+// get names as they are stored.
+func TestSettingsLeaveNamesInStoredOrderWhenOutputIsNoTerminal(t *testing.T) {
+	a := &App{Flags: &Flags{NonInteractive: true}, Istty: false}
+	s, err := a.settings(nil)
+	require.NoError(t, err)
+	assert.True(t, s.Display.NoBidi)
+
+	a = &App{Flags: &Flags{NonInteractive: true}, Istty: true}
+	s, err = a.settings(nil)
+	require.NoError(t, err)
+	assert.False(t, s.Display.NoBidi)
+}
+
 func TestSettingsRejectNegativeMinSize(t *testing.T) {
 	a := &App{Flags: &Flags{MinSize: -1}}
 
