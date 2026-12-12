@@ -47,6 +47,8 @@ type UI struct {
 	status                  *tview.TextView
 	help                    *tview.Flex
 	table                   *tview.Table
+	lastLeftClick           *tcell.EventMouse
+	lastLeftClickCell       *tview.TableCell
 	filteringInput          *tview.InputField
 	typeFilteringInput      *tview.InputField
 	done                    chan struct{}
