@@ -176,6 +176,16 @@ func TestNoBidiLeavesNamesInStoredOrder(t *testing.T) {
 	assert.Truef(t, strings.HasSuffix(row, shalom+".txt"), "row %q should end with %q", row, shalom+".txt")
 }
 
+// Direction controls are dropped even where gdu leaves the ordering to the
+// terminal, which would obey them: "invoice<RLO>fdp.exe" would show as a PDF.
+func TestNoBidiStillDropsDirectionalControls(t *testing.T) {
+	ui, _ := createBidiTestUI(t, &config.Settings{TUI: config.TUI{NoBidi: true}})
+
+	assert.Equal(t, "invoicefdp.exe", ui.displayName("invoice\u202efdp.exe"))
+	assert.Equal(t, "/tmp/invoicefdp.exe", ui.displayPath("/tmp/invoice\u202efdp.exe"))
+	assert.Equal(t, shalom, ui.displayName("\u2067"+shalom+"\u2069"))
+}
+
 // Explicit direction controls are dropped rather than obeyed: a name such as
 // "invoice<RLO>fdp.exe" must not pass for a PDF in a tool that deletes files.
 func TestVisualOrderIgnoresDirectionalControls(t *testing.T) {
