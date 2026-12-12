@@ -105,7 +105,7 @@ cannot be measured; ignored on other platforms
 **-p**, **\--no-progress**\[=false\] Do not show progress in
 non-interactive mode
 
-**-u**, **\--no-unicode**\[=false\] Do not use Unicode symbols (for size bar)
+**-u**, **\--no-unicode**\[=false\] Do not use Unicode symbols (on by itself when the terminal cannot show them)
 
 **\--no-bidi**\[=false\] Leave right-to-left text in stored order, for
 terminals that reorder it themselves

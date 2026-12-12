@@ -119,7 +119,7 @@ Do not show progress in non-interactive mode
 
 #### `no-unicode`
 
-Do not use Unicode symbols (for size bar)
+Do not use Unicode symbols: draw the size bars, progress and marks with ASCII. It is turned on by itself when the terminal cannot show Unicode, as when the locale's charset is not UTF-8.
 
 #### `no-bidi`
 
@@ -281,6 +281,25 @@ The value is the path to the shell executable; arguments are not supported. An e
 
 ```yaml
 shell: /usr/bin/fish
+```
+
+On Unix, use an executable wrapper if your shell needs arguments. For example,
+to give Bash sessions opened by gdu a separate startup file, save the following
+as `~/.local/bin/gdu-bash` and run `chmod +x ~/.local/bin/gdu-bash`:
+
+```sh
+#!/bin/sh
+exec /bin/bash --rcfile "$HOME/.gdu_bashrc" -i
+```
+
+Then set `shell: /home/your-user/.local/bin/gdu-bash` in your gdu configuration,
+using your wrapper's absolute path. Bash reads `~/.gdu_bashrc` instead of
+`~/.bashrc`. To keep your usual settings and distinguish this shell, put this
+in `~/.gdu_bashrc`:
+
+```bash
+[ ! -r "$HOME/.bashrc" ] || . "$HOME/.bashrc"
+PS1='[gdu] \w\$ '
 ```
 
 #### `browse-parent-dirs`

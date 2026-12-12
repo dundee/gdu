@@ -59,6 +59,7 @@ func (ui *UI) showScanProgressModal(title string) {
 		ui.progressBar.SetBorder(true)
 		ui.progressBar.SetTitle(" Progress ")
 		ui.progressBar.SetUseColor(ui.UseColors)
+		ui.progressBar.SetASCII(ui.noUnicode)
 		innerFlex.AddItem(ui.progressBar, 3, 1, false)
 	}
 

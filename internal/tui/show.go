@@ -67,7 +67,11 @@ func (ui *UI) currentDirLabelText() string {
 		) +
 		" ---"
 	if ui.previewing {
-		label += "  [::b][yellow]scanning… (preview, Tab to resume)[-]"
+		ellipsis := "…"
+		if ui.noUnicode {
+			ellipsis = "..."
+		}
+		label += "  [::b][yellow]scanning" + ellipsis + " (preview, Tab to resume)[-]"
 	}
 	return label
 }

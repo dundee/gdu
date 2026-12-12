@@ -23,6 +23,7 @@ func typedRune(key *tcell.EventKey) rune {
 }
 
 func (ui *UI) keyPressed(key *tcell.EventKey) *tcell.EventKey {
+	ui.lastLeftClick, ui.lastLeftClickCell = nil, nil
 	if key.Key() == tcell.KeyExit {
 		ui.handleSignalEvent(key)
 		return nil
