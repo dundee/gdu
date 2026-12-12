@@ -110,9 +110,12 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 	// terminal; stdout and the export only on one
 	colors := !f.NoColor
 	progress := false
+	// printed output that is no terminal gets names as they are stored
+	noBidi := f.NoBidi
 	if front == frontendStdout || front == frontendExport {
 		colors = colors && a.Istty
 		progress = !f.NoProgress && a.Istty
+		noBidi = noBidi || !a.Istty
 	}
 	noUnicode := f.NoUnicode || !a.screenShowsUnicode()
 	fixedUnit := ""
@@ -142,7 +145,7 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 			Top:           f.Top,
 			Depth:         f.Depth,
 			Summarize:     f.Summarize,
-			NoBidi:        f.NoBidi,
+			NoBidi:        noBidi,
 		},
 		Delete: config.Delete{
 			Disabled:     f.NoDelete,

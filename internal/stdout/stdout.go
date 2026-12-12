@@ -14,6 +14,7 @@ import (
 
 	"github.com/dundee/gdu/v6/internal/common"
 	"github.com/dundee/gdu/v6/internal/config"
+	"github.com/dundee/gdu/v6/internal/rtl"
 	"github.com/dundee/gdu/v6/internal/session"
 	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/device"
@@ -44,6 +45,8 @@ type UI struct {
 	reverseSort       bool
 	configuredSortBy  string
 	configuredOrder   string
+	// noBidi leaves right-to-left text in stored order
+	noBidi bool
 }
 
 // CreateStdoutUI returns the UI printing the analysis to output, and what it
@@ -62,6 +65,7 @@ func CreateStdoutUI(output, errOutput io.Writer, analyzer analyze.Analyzer, s *c
 		showSymlinkTarget: s.Display.SymlinkTarget,
 		configuredSortBy:  s.Display.SortBy,
 		configuredOrder:   s.Display.SortOrder,
+		noBidi:            s.Display.NoBidi || rtl.TerminalReorders(os.Getenv),
 	}
 	if s.Display.FixedUnit != "" {
 		ui.setFixedUnit(s.Display.FixedUnit)
@@ -99,6 +103,16 @@ func (ui *UI) setFixedUnit(unitChar string) {
 		ui.fixedBase = g
 		ui.fixedSuffix = suffixMap["g"]
 	}
+}
+
+// displayText puts a name or path in display order for the terminal, unless
+// it reorders right-to-left text itself or the output is no terminal.
+func (ui *UI) displayText(s string) string {
+	if ui.noBidi {
+		return s
+	}
+	// a name cannot hold a path separator, so names are ordered as paths too
+	return rtl.VisualOrderPath(s)
 }
 
 // StartUILoop stub
@@ -156,12 +170,12 @@ func (ui *UI) ListDevices(getter device.DevicesInfoGetter) error {
 		fmt.Fprintf(
 			ui.output,
 			lineFormat,
-			device.Name,
+			ui.displayText(device.Name),
 			ui.formatSize(device.Size),
 			ui.formatSize(device.Size-device.Free),
 			ui.formatSize(device.Free),
 			ui.red.Sprintf("%.f%%", usedPercent),
-			device.MountPoint)
+			ui.displayText(device.MountPoint))
 	}
 
 	return nil

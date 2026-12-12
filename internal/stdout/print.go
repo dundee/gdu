@@ -81,7 +81,7 @@ func (ui *UI) printTotalItem(file fs.Item) {
 		ui.output,
 		lineFormat,
 		ui.formatSize(size),
-		file.GetName(),
+		ui.displayText(file.GetName()),
 	)
 }
 
@@ -110,7 +110,7 @@ func (ui *UI) printItem(parent, file fs.Item) {
 		size = file.GetUsage()
 	}
 
-	name := analyze.ItemDisplayName(parent, file)
+	name := ui.displayText(analyze.ItemDisplayName(parent, file))
 	if file.IsDir() {
 		// a scanned root is labelled with its absolute path, which already
 		// reads as a path and must not gain another leading separator
@@ -124,7 +124,7 @@ func (ui *UI) printItem(parent, file fs.Item) {
 	if ui.showSymlinkTarget {
 		if si, ok := file.(fs.SymlinkItem); ok {
 			if target := si.GetSymlinkTarget(); target != "" {
-				name = ui.cyan.Sprint(file.GetName()) + " -> " + target
+				name = ui.cyan.Sprint(ui.displayText(file.GetName())) + " -> " + ui.displayText(target)
 			}
 		}
 	}
@@ -169,12 +169,12 @@ func (ui *UI) printItemPath(file fs.Item) {
 		fmt.Fprintf(ui.output,
 			lineFormat,
 			ui.formatSize(size),
-			ui.blue.Sprint(file.GetPath()))
+			ui.blue.Sprint(ui.displayText(file.GetPath())))
 	} else {
 		fmt.Fprintf(ui.output,
 			lineFormat,
 			ui.formatSize(size),
-			file.GetPath())
+			ui.displayText(file.GetPath()))
 	}
 }
 
