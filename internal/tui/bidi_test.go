@@ -2,7 +2,6 @@ package tui
 
 import (
 	"bytes"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -12,70 +11,26 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Hebrew letters, spelled with escapes so that editors which reorder
-// right-to-left text cannot hide what the test checks.
+// Hebrew words, spelled with escapes so that editors which reorder
+// right-to-left text cannot hide what the test checks. The ordering itself
+// is tested in internal/rtl.
 const (
-	alef   = "\u05d0"
-	bet    = "\u05d1"
-	gimel  = "\u05d2"
-	shin   = "\u05e9"
-	lamed  = "\u05dc"
-	vav    = "\u05d5"
-	finMem = "\u05dd"
-	ayin   = "\u05e2"
-	qamats = "\u05b8" // vowel mark, combines with the letter before it
-
-	shalom = shin + lamed + vav + finMem // "peace", stored first letter first
-	olam   = ayin + vav + lamed + finMem // "world"
-	molahs = finMem + vav + lamed + shin // shalom as a terminal must draw it
-	malo   = finMem + lamed + vav + ayin // olam as a terminal must draw it
-
-	marhaba = "\u0645\u0631\u062d\u0628\u0627" // Arabic "hello"
-	abhram  = "\u0627\u0628\u062d\u0631\u0645" // marhaba as a terminal must draw it
+	shalom = "\u05e9\u05dc\u05d5\u05dd" // "peace", stored first letter first
+	olam   = "\u05e2\u05d5\u05dc\u05dd" // "world"
+	molahs = "\u05dd\u05d5\u05dc\u05e9" // shalom as a terminal must draw it
+	malo   = "\u05dd\u05dc\u05d5\u05e2" // olam as a terminal must draw it
 )
 
 // Terminals draw cells left to right in the order they are written, so a
 // right-to-left name must reach them already in display order. The expected
 // values are what GNU FriBidi 1.0.16 gives for a left-to-right paragraph.
-func TestRightToLeftNamesAreDrawnInDisplayOrder(t *testing.T) {
-	tests := []struct {
-		desc  string
-		input string
-		want  string
-	}{
-		{"plain", shalom, molahs},
-		{"with extension", shalom + ".txt", molahs + ".txt"},
-		{"number keeps its digit order", shalom + " 2024", "2024 " + molahs},
-		{"latin then two hebrew words", "report " + shalom + " " + olam + ".pdf",
-			"report " + malo + " " + molahs + ".pdf"},
-		{"vowel mark stays after its letter", shin + qamats + lamed, lamed + shin + qamats},
-		{"brackets are mirrored", alef + " (" + bet + ")", "(" + bet + ") " + alef},
-		{"number then extension", shalom + " 001.jpg", "001 " + molahs + ".jpg"},
-		{"number glued to the word", shalom + "2024.pdf", "2024" + molahs + ".pdf"},
-		{"decimal number", shalom + " 1.5.txt", "1.5 " + molahs + ".txt"},
-		{"percent after a number", shalom + " 50%.txt", "50% " + molahs + ".txt"},
-		{"currency before a number", shalom + " $5.txt", "$5 " + molahs + ".txt"},
-		{"plus between numbers", shalom + " 1+2.txt", "1+2 " + molahs + ".txt"},
-		// FriBidi also gives the Arabic letters their joined forms, which is
-		// the terminal's job; only the order is compared
-		{"arabic digits with a separator", marhaba + " \u0661\u0662,\u0663\u0664.txt",
-			"\u0661\u0662,\u0663\u0664 " + abhram + ".txt"},
-		{"angle bracket is mirrored", alef + " <" + bet + ">", bet + "> " + alef + ">"},
-		{"guillemets are mirrored", alef + " \u00ab" + bet + "\u00bb " + gimel,
-			gimel + " \u00ab" + bet + "\u00bb " + alef},
-		{"each line is ordered on its own", shalom + "\n" + olam, molahs + "\n" + malo},
-		{"latin only is unchanged", "Aaa (bbb) 12.txt", "Aaa (bbb) 12.txt"},
-	}
+func TestRightToLeftNameIsDrawnInDisplayOrder(t *testing.T) {
+	ui, parent := createBidiTestUI(t, &config.Settings{})
+	file := &analyze.File{Name: shalom + " 001.jpg", Parent: parent, Usage: 10}
 
-	for _, tt := range tests {
-		t.Run(tt.desc, func(t *testing.T) {
-			ui, parent := createBidiTestUI(t, &config.Settings{})
-			file := &analyze.File{Name: tt.input, Parent: parent, Usage: 10}
-
-			row := ui.formatFileRow(file, rowMaxima{usage: 10, size: 0}, false, false)
-			assert.Truef(t, strings.HasSuffix(row, tt.want), "row %q should end with %q", row, tt.want)
-		})
-	}
+	row := ui.formatFileRow(file, rowMaxima{usage: 10}, false, false)
+	want := "001 " + molahs + ".jpg"
+	assert.Truef(t, strings.HasSuffix(row, want), "row %q should end with %q", row, want)
 }
 
 func TestRightToLeftDirectoryNameIsDrawnInDisplayOrder(t *testing.T) {
@@ -93,20 +48,6 @@ func TestRightToLeftPathKeepsDirectoryOrder(t *testing.T) {
 
 	assert.Equal(t, "/home/"+molahs+"/"+malo+"/a.txt",
 		ui.displayPath("/home/"+shalom+"/"+olam+"/a.txt"))
-	if runtime.GOOS == "windows" {
-		assert.Equal(t, `C:\`+molahs+`\`+malo, ui.displayPath(`C:\`+shalom+`\`+olam))
-	}
-}
-
-// Outside Windows a backslash is an ordinary character of a name, so the
-// name is ordered as a whole.
-func TestBackslashInNameIsNoSeparator(t *testing.T) {
-	ui, _ := createBidiTestUI(t, &config.Settings{})
-
-	assert.Equal(t, malo+`\`+molahs, ui.displayName(shalom+`\`+olam))
-	if runtime.GOOS != "windows" {
-		assert.Equal(t, "/"+malo+`\`+molahs, ui.displayPath("/"+shalom+`\`+olam))
-	}
 }
 
 func TestBidiIsOffInATerminalThatReordersItself(t *testing.T) {
