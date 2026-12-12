@@ -1,6 +1,6 @@
 module github.com/dundee/gdu/v6
 
-go 1.26.0
+go 1.27.3
 
 require (
 	github.com/dgraph-io/badger/v4 v4.9.6
@@ -11,14 +11,14 @@ require (
 	github.com/go-git/go-git/v5 v5.19.4
 	github.com/go-text/typesetting v0.3.5
 	github.com/h2non/filetype v1.1.3
-	github.com/maruel/natural v1.3.0
+	github.com/maruel/natural v1.3.1
 	github.com/mattn/go-isatty v0.0.24
 	github.com/rivo/tview v0.42.0
 	github.com/rivo/uniseg v0.4.7
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/ulikunitz/xz v0.5.18
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.44.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
