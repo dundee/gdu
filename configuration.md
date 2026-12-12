@@ -121,6 +121,15 @@ Do not show progress in non-interactive mode
 
 Do not use Unicode symbols: draw the size bars, progress and marks with ASCII. It is turned on by itself when the terminal cannot show Unicode, as when the locale's charset is not UTF-8.
 
+#### `no-bidi`
+
+Leave right-to-left text (Hebrew, Arabic, ...) in stored order. By default
+the interactive mode puts names and paths into display order itself, because
+most terminals draw characters in the order they receive them. It leaves the
+text alone by itself in terminals known to reorder it: VTE 0.58 and later
+(GNOME Terminal and others), Konsole and mlterm. Set this for another terminal
+that reorders right-to-left text, where names would otherwise appear reversed.
+
 #### `no-cross`
 
 Do not cross filesystem boundaries.

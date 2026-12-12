@@ -96,6 +96,9 @@ type TUI struct {
 	CtrlCQuits       bool
 	ChangeCwd        bool
 	BrowseParentDirs bool
+	// NoBidi leaves right-to-left text in stored order, for terminals that
+	// reorder it themselves
+	NoBidi bool
 }
 
 // Style holds the colours and looks of the terminal UI; an empty colour

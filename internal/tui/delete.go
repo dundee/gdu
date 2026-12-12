@@ -133,7 +133,7 @@ func (ui *UI) selectedTargets() []deleteTarget {
 func (ui *UI) checkTargets(deleter itemDeleter, targets []deleteTarget, action DeleteAction) bool {
 	for _, target := range targets {
 		if err := deleter.Check(target.dir, target.item, action.mode()); err != nil {
-			ui.showErr("Can't "+action.Verb()+" "+tview.Escape(target.item.GetName()), err)
+			ui.showErr("Can't "+action.Verb()+" "+ui.displayName(target.item.GetName()), err)
 			return false
 		}
 	}
@@ -156,14 +156,14 @@ func (ui *UI) deleteTargets(targets []deleteTarget, action DeleteAction) {
 
 	acting := action.Acting()
 	title := cases.Title(language.English).String(acting)
-	modal := tview.NewModal().SetText(title + " " + tview.Escape(targets[0].item.GetName()) + "...")
+	modal := tview.NewModal().SetText(title + " " + ui.displayName(targets[0].item.GetName()) + "...")
 	ui.pages.AddPage(acting, modal, true, true)
 
 	currentRow, _ := ui.table.GetSelection()
 
 	go func() {
 		for i, target := range targets {
-			name := tview.Escape(target.item.GetName())
+			name := ui.displayName(target.item.GetName())
 			if i > 0 {
 				ui.app.QueueUpdateDraw(func() {
 					modal.SetText(title + " " + name + "...")
@@ -253,7 +253,7 @@ func (ui *UI) confirmDeletionSelected(targets []deleteTarget, action DeleteActio
 			"Are you sure you want to " +
 				action.Verb() +
 				" \"" +
-				tview.Escape(targets[0].item.GetName()) +
+				ui.displayName(targets[0].item.GetName()) +
 				"\"?",
 		).
 		AddButtons([]string{No, Yes, DontAskAgain}).

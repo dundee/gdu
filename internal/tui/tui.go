@@ -95,6 +95,7 @@ type UI struct {
 	askBeforeDelete     bool
 	showItemCount       bool
 	showSymlinkTarget   bool
+	noBidi              bool
 	showMtime           bool
 	filtering           bool
 	typeFiltering       bool
@@ -312,6 +313,7 @@ func (ui *UI) apply(s *config.Settings) {
 	ui.noDelete = s.Delete.Disabled
 	ui.noViewFile = s.TUI.NoViewFile
 	ui.noSpawnShell = s.TUI.NoSpawnShell
+	ui.noBidi = s.TUI.NoBidi || terminalReordersBidi(os.Getenv)
 	ui.confirmQuit = !s.TUI.NoConfirmQuit
 	ui.ctrlCQuits = s.TUI.CtrlCQuits
 	ui.deleteInParallel = s.Delete.InParallel

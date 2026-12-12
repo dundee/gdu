@@ -71,6 +71,7 @@ Flags:
       --min-age string                 Include files with mtime at least DURATION old (e.g., 30d, 1w)
       --min-size int                   Ignore files smaller than this size in bytes and directories without matches
       --mouse                          Use mouse
+      --no-bidi                        Leave right-to-left text in stored order, for terminals that reorder it themselves
   -c, --no-color                       Do not use colorized output
       --no-confirm-quit                Do not ask for confirmation before quitting after a long scan
   -x, --no-cross                       Do not cross filesystem boundaries

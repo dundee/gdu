@@ -248,9 +248,9 @@ func (ui *UI) showInfo() {
 	text.SetTitle(" Item info ")
 
 	content += "[::b]Name:[::-] "
-	content += tview.Escape(selectedFile.GetName()) + "\n"
+	content += ui.displayName(selectedFile.GetName()) + "\n"
 	content += "[::b]Path:[::-] "
-	content += tview.Escape(
+	content += ui.displayPath(
 		strings.TrimPrefix(selectedFile.GetPath(), build.RootPathPrefix),
 	) + "\n"
 	content += "[::b]Type:[::-] " + selectedFile.GetType() + "\n"
@@ -274,7 +274,7 @@ func (ui *UI) showInfo() {
 		linesCount += 2 + len(linkedItems)
 		content += "\nHard-linked files:\n"
 		for _, linkedItem := range linkedItems {
-			content += "\t" + linkedItem.GetPath() + "\n"
+			content += "\t" + ui.displayPath(linkedItem.GetPath()) + "\n"
 		}
 	}
 
@@ -306,7 +306,7 @@ func (ui *UI) symlinkTargetInfoLine(item fs.Item) string {
 	if target == "" {
 		return ""
 	}
-	return "[::b]Target:[::-] " + tview.Escape(target) + "\n"
+	return "[::b]Target:[::-] " + ui.displayPath(target) + "\n"
 }
 
 func (ui *UI) openItem() {

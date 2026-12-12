@@ -62,7 +62,7 @@ Sort by (twice toggles asc/desc):
 // annotated when a mid-scan preview is being displayed.
 func (ui *UI) currentDirLabelText() string {
 	label := "[::b] --- " +
-		tview.Escape(
+		ui.displayPath(
 			strings.TrimPrefix(ui.currentDirPath, build.RootPathPrefix),
 		) +
 		" ---"
@@ -271,12 +271,12 @@ func (ui *UI) showDevices() {
 
 	for i, device := range ui.devices {
 		totalUsage += device.GetUsage()
-		ui.table.SetCell(i+1, 0, tview.NewTableCell(textColor+device.Name).SetReference(ui.devices[i]))
+		ui.table.SetCell(i+1, 0, tview.NewTableCell(textColor+ui.displayPath(device.Name)).SetReference(ui.devices[i]))
 		ui.table.SetCell(i+1, 1, tview.NewTableCell(ui.formatSize(device.Size, false, true)))
 		ui.table.SetCell(i+1, 2, tview.NewTableCell(sizeColor+ui.formatSize(device.Size-device.Free, false, true)))
 		ui.table.SetCell(i+1, 3, tview.NewTableCell(getDeviceUsagePart(device, ui.useOldSizeBar)))
 		ui.table.SetCell(i+1, 4, tview.NewTableCell(ui.formatSize(device.Free, false, true)))
-		ui.table.SetCell(i+1, 5, tview.NewTableCell(textColor+device.MountPoint).SetReference(ui.devices[i]))
+		ui.table.SetCell(i+1, 5, tview.NewTableCell(textColor+ui.displayPath(device.MountPoint)).SetReference(ui.devices[i]))
 	}
 
 	footerNumberColor, footerTextColor := ui.footerColors()

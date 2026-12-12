@@ -107,6 +107,9 @@ non-interactive mode
 
 **-u**, **\--no-unicode**\[=false\] Do not use Unicode symbols (on by itself when the terminal cannot show them)
 
+**\--no-bidi**\[=false\] Leave right-to-left text in stored order, for
+terminals that reorder it themselves
+
 **-s**, **\--summarize**\[=false\] Show only a total in non-interactive mode
 
 **-t**, **\--top**\[=0\] Show only top X largest files in non-interactive mode
