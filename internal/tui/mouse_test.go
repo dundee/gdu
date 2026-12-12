@@ -134,6 +134,32 @@ func TestDoubleClickDoesNotReuseStaleListingCell(t *testing.T) {
 	require.Equal(t, tview.MouseLeftClick, action)
 }
 
+func TestClickOnNonSelectableRowBreaksPendingPair(t *testing.T) {
+	screen := testapp.CreateSimScreen()
+	defer screen.Fini()
+	app := testapp.CreateMockedApp(false)
+	ui := CreateUI(app, screen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
+	ui.table.SetRect(0, 0, 80, 24)
+	ui.table.SetCell(0, 0, tview.NewTableCell("item"))
+	ui.table.SetCell(1, 0, tview.NewTableCell("divider").SetSelectable(false))
+	ui.table.Select(0, 0)
+	x, y, _, _ := ui.table.GetInnerRect()
+
+	item := tcell.NewEventMouse(x, y, 0, 0)
+	_, action := ui.onMouse(item, tview.MouseLeftClick)
+	require.Equal(t, tview.MouseLeftClick, action)
+	divider := tcell.NewEventMouse(x, y+1, 0, 0)
+	event, action := ui.onMouse(divider, tview.MouseLeftDoubleClick)
+	require.Same(t, divider, event)
+	require.Equal(t, tview.MouseLeftClick, action)
+
+	// Reuse the event's timestamp to hold elapsed time at zero. The
+	// divider is what must break the pair, not a delay or selection change.
+	event, action = ui.onMouse(item, tview.MouseLeftDoubleClick)
+	require.Same(t, item, event)
+	require.Equal(t, tview.MouseLeftClick, action)
+}
+
 func TestDoubleClickNoViewFile(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
