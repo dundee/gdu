@@ -109,31 +109,6 @@ func TestBackslashInNameIsNoSeparator(t *testing.T) {
 	}
 }
 
-func TestOnlyRightToLeftTextNeedsReordering(t *testing.T) {
-	assert.False(t, mayHaveRightToLeft("\u65e5\u672c\u8a9e \U0001f600 \u2014 \u00e9t\u00e9.txt"))
-	assert.True(t, mayHaveRightToLeft("a"+shalom))
-	assert.True(t, mayHaveRightToLeft("abc\u202e"))
-}
-
-func TestTerminalsThatReorderThemselvesAreDetected(t *testing.T) {
-	env := func(kv ...string) func(string) string {
-		return func(k string) string {
-			for i := 0; i < len(kv); i += 2 {
-				if kv[i] == k {
-					return kv[i+1]
-				}
-			}
-			return ""
-		}
-	}
-
-	assert.True(t, terminalReordersBidi(env("VTE_VERSION", "7600")))
-	assert.False(t, terminalReordersBidi(env("VTE_VERSION", "5202")), "VTE before 0.58 has no bidi")
-	assert.True(t, terminalReordersBidi(env("KONSOLE_VERSION", "250401")))
-	assert.True(t, terminalReordersBidi(env("MLTERM", "3.9.3")))
-	assert.False(t, terminalReordersBidi(env("TERM", "xterm-256color")))
-}
-
 func TestBidiIsOffInATerminalThatReordersItself(t *testing.T) {
 	clearTerminalEnv(t)
 	t.Setenv("VTE_VERSION", "7600")
@@ -174,14 +149,6 @@ func TestNoBidiLeavesNamesInStoredOrder(t *testing.T) {
 
 	row := ui.formatFileRow(file, rowMaxima{usage: 10}, false, false)
 	assert.Truef(t, strings.HasSuffix(row, shalom+".txt"), "row %q should end with %q", row, shalom+".txt")
-}
-
-// Explicit direction controls are dropped rather than obeyed: a name such as
-// "invoice<RLO>fdp.exe" must not pass for a PDF in a tool that deletes files.
-func TestVisualOrderIgnoresDirectionalControls(t *testing.T) {
-	// RIGHT-TO-LEFT OVERRIDE ... POP DIRECTIONAL FORMATTING
-	assert.Equal(t, "x abc", visualOrder("x \u202eabc\u202c"))
-	assert.Equal(t, "invoicefdp.exe", visualOrder("invoice\u202efdp.exe"))
 }
 
 // clearTerminalEnv hides the terminal gdu's tests run in, which may reorder

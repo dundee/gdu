@@ -18,6 +18,7 @@ import (
 	"github.com/dundee/gdu/v6/internal/common"
 	"github.com/dundee/gdu/v6/internal/config"
 	"github.com/dundee/gdu/v6/internal/remove"
+	"github.com/dundee/gdu/v6/internal/rtl"
 	"github.com/dundee/gdu/v6/internal/session"
 	"github.com/dundee/gdu/v6/internal/timefilter"
 	"github.com/dundee/gdu/v6/pkg/analyze"
@@ -313,7 +314,7 @@ func (ui *UI) apply(s *config.Settings) {
 	ui.noDelete = s.Delete.Disabled
 	ui.noViewFile = s.TUI.NoViewFile
 	ui.noSpawnShell = s.TUI.NoSpawnShell
-	ui.noBidi = s.TUI.NoBidi || terminalReordersBidi(os.Getenv)
+	ui.noBidi = s.TUI.NoBidi || rtl.TerminalReorders(os.Getenv)
 	ui.confirmQuit = !s.TUI.NoConfirmQuit
 	ui.ctrlCQuits = s.TUI.CtrlCQuits
 	ui.deleteInParallel = s.Delete.InParallel
