@@ -144,7 +144,7 @@ func createBidiTestUI(t *testing.T, settings *config.Settings) (*UI, *analyze.Di
 // Terminals such as GNOME Terminal and Konsole reorder right-to-left text
 // themselves, so gdu must be able to leave it alone for them.
 func TestNoBidiLeavesNamesInStoredOrder(t *testing.T) {
-	ui, parent := createBidiTestUI(t, &config.Settings{TUI: config.TUI{NoBidi: true}})
+	ui, parent := createBidiTestUI(t, &config.Settings{Display: config.Display{NoBidi: true}})
 	file := &analyze.File{Name: shalom + ".txt", Parent: parent, Usage: 10}
 
 	row := ui.formatFileRow(file, rowMaxima{usage: 10}, false, false)

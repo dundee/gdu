@@ -142,6 +142,7 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 			Top:           f.Top,
 			Depth:         f.Depth,
 			Summarize:     f.Summarize,
+			NoBidi:        f.NoBidi,
 		},
 		Delete: config.Delete{
 			Disabled:     f.NoDelete,
@@ -155,7 +156,6 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 			NoViewFile:       f.NoViewFile,
 			NoSpawnShell:     f.NoSpawnShell,
 			NoConfirmQuit:    f.NoConfirmQuit,
-			NoBidi:           f.NoBidi,
 			CtrlCQuits:       f.CtrlCQuits,
 			ChangeCwd:        f.ChangeCwd,
 			BrowseParentDirs: f.BrowseParentDirs,

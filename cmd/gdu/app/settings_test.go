@@ -186,7 +186,7 @@ func TestSettingsResolveNoBidi(t *testing.T) {
 	s, err := a.settings(nil)
 
 	require.NoError(t, err)
-	assert.True(t, s.TUI.NoBidi)
+	assert.True(t, s.Display.NoBidi)
 }
 
 func TestSettingsRejectNegativeMinSize(t *testing.T) {
