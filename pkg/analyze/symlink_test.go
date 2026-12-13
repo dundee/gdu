@@ -130,7 +130,8 @@ func TestStoredAnalyzerPopulatesSymlinkTarget(t *testing.T) {
 	err := os.Symlink("nested/file2", "test_dir/link")
 	assert.Nil(t, err)
 
-	a := createStoredAnalyzer("/tmp/badger")
+	a := createStoredAnalyzer(t.TempDir())
+	t.Cleanup(func() { _ = a.Close() })
 	dir := a.AnalyzeDir(context.Background(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }}).(*StoredDir)
 
 	idx := slices.IndexFunc(dir.Files, func(item fs.Item) bool { return item.GetName() == "link" })

@@ -22,7 +22,8 @@ func TestStoredAnalyzer(t *testing.T) {
 	assert.NoError(t, err)
 	wantUsage, _ := fileStats(info, "test_dir/nested/file2")
 
-	a := createStoredAnalyzer("/tmp/badger")
+	a := createStoredAnalyzer(t.TempDir())
+	t.Cleanup(func() { _ = a.Close() })
 	dir := a.AnalyzeDir(context.Background(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }}).(*StoredDir)
 
 	dir.UpdateStats(true)
@@ -80,7 +81,8 @@ func TestRemoveStoredFile(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()
 
-	a := createStoredAnalyzer("/tmp/badger")
+	a := createStoredAnalyzer(t.TempDir())
+	t.Cleanup(func() { _ = a.Close() })
 	dir := a.AnalyzeDir(context.Background(), "test_dir", Options{IgnoreFile: func(_ string) bool { return false }}).(*StoredDir)
 
 	dir.UpdateStats(false)

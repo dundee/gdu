@@ -324,7 +324,9 @@ func TestDeleteMarkedInBackgroundWithStorage(t *testing.T) {
 	defer fin()
 
 	ui := getAnalyzedPathMockedApp(t, false, true, false)
-	ui.Analyzer = (badger.CreateAnalyzer("/tmp/badger"))
+	storage := badger.CreateAnalyzer(t.TempDir())
+	t.Cleanup(func() { _ = storage.Close() })
+	ui.Analyzer = storage
 	ui.setDeleteInBackground()
 
 	assert.Equal(t, 1, ui.table.GetRowCount())
@@ -353,7 +355,9 @@ func TestDeleteMarkedInBackgroundWithStorageAndParallel(t *testing.T) {
 	defer fin()
 
 	ui := getAnalyzedPathMockedApp(t, false, true, false)
-	ui.Analyzer = (badger.CreateAnalyzer("/tmp/badger"))
+	storage := badger.CreateAnalyzer(t.TempDir())
+	t.Cleanup(func() { _ = storage.Close() })
+	ui.Analyzer = storage
 	ui.setDeleteInBackground()
 	ui.deleteInParallel = true
 

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"io"
 	"log/slog"
+	"path/filepath"
 	"testing"
 
 	"github.com/dundee/gdu/v6/internal/config"
@@ -21,7 +22,7 @@ func init() {
 func TestShowDevicesWithErr(t *testing.T) {
 	output := bytes.NewBuffer(make([]byte, 10))
 
-	getter := device.LinuxDevicesInfoGetter{MountsPath: "/xyzxyz"}
+	getter := device.LinuxDevicesInfoGetter{MountsPath: filepath.Join(t.TempDir(), "missing")}
 	ui := CreateStdoutUI(output, io.Discard, analyze.CreateTopDirAnalyzer(), &config.Settings{Display: config.Display{Progress: true}})
 	err := ui.ListDevices(getter)
 

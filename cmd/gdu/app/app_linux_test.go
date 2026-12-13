@@ -50,14 +50,25 @@ func TestListDevicesWithErr(t *testing.T) {
 
 func TestOutputFileError(t *testing.T) {
 	out, err := runApp(
-		&Flags{LogFile: "/dev/null", OutputFile: "/xyzxyz"},
+		// The parent of the output file is a regular file, so creating it fails
+		// even for root, and nothing is written outside the test directory.
+		&Flags{LogFile: "/dev/null", OutputFile: filepath.Join(notADir(t), "out.json")},
 		[]string{},
 		false,
 		testdev.DevicesInfoGetterMock{},
 	)
 
 	assert.Empty(t, out)
-	assert.Contains(t, err.Error(), "permission denied")
+	assert.Contains(t, err.Error(), "not a directory")
+}
+
+// notADir returns the path of a regular file, for use as a parent directory
+// that cannot be created into.
+func notADir(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+	return path
 }
 
 func TestUseStorage(t *testing.T) {

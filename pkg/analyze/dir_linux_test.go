@@ -12,6 +12,9 @@ import (
 )
 
 func TestErr(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every directory")
+	}
 	fin := testdir.CreateTestDir()
 	defer fin()
 
@@ -37,6 +40,9 @@ func TestErr(t *testing.T) {
 }
 
 func TestSeqErr(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every directory")
+	}
 	fin := testdir.CreateTestDir()
 	defer fin()
 
