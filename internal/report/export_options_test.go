@@ -317,3 +317,68 @@ func TestAnalyzePathWithDepthZeroIsIgnored(t *testing.T) {
 	assert.Contains(t, reportOutput.String(), `"name":"subnested"`)
 	assert.Contains(t, reportOutput.String(), `"name":"file"`)
 }
+
+func TestFilteredExportPreservesDirOwnUsage(t *testing.T) {
+	makeTree := func() *analyze.Dir {
+		root := &analyze.Dir{
+			File:      &analyze.File{Name: "root", Flag: ' '},
+			BasePath:  "/tmp",
+			ItemCount: 1,
+			OwnUsage:  4096,
+		}
+		nested := &analyze.Dir{
+			File:      &analyze.File{Name: "nested", Flag: ' ', Parent: root},
+			ItemCount: 1,
+			OwnUsage:  4096,
+		}
+		deep := &analyze.File{Name: "deep.bin", Flag: ' ', Size: 1000, Usage: 8192, Parent: nested}
+		nested.AddFile(deep)
+		topFile := &analyze.File{Name: "top.bin", Flag: ' ', Size: 500, Usage: 4096, Parent: root}
+		root.AddFile(nested)
+		root.AddFile(topFile)
+		root.UpdateStats(false)
+		return root
+	}
+
+	t.Run("depth", func(t *testing.T) {
+		tree := makeTree()
+		var output, reportOutput bytes.Buffer
+		ui := CreateExportUI(&output, &reportOutput, analyze.CreateAnalyzer(),
+			&config.Settings{Display: config.Display{Depth: 1}})
+		require.NoError(t, ui.exportDir(tree))
+
+		readDir, err := analyze.ReadAnalysis(bytes.NewReader(reportOutput.Bytes()))
+		require.NoError(t, err)
+		readDir.UpdateStats(false)
+		assert.Equal(t, int64(4096), readDir.OwnUsage)
+		assert.Equal(t, tree.GetUsage(), readDir.GetUsage())
+	})
+
+	t.Run("summarize", func(t *testing.T) {
+		tree := makeTree()
+		var output, reportOutput bytes.Buffer
+		ui := CreateExportUI(&output, &reportOutput, analyze.CreateAnalyzer(),
+			&config.Settings{Display: config.Display{Summarize: true}})
+		require.NoError(t, ui.exportDir(tree))
+
+		readDir, err := analyze.ReadAnalysis(bytes.NewReader(reportOutput.Bytes()))
+		require.NoError(t, err)
+		assert.Equal(t, int64(4096), readDir.OwnUsage)
+		assert.Equal(t, tree.GetUsage(), readDir.GetUsage())
+	})
+
+	t.Run("top", func(t *testing.T) {
+		tree := makeTree()
+		var output, reportOutput bytes.Buffer
+		ui := CreateExportUI(&output, &reportOutput, analyze.CreateAnalyzer(),
+			&config.Settings{Display: config.Display{Top: 1}})
+		require.NoError(t, ui.exportDir(tree))
+
+		readDir, err := analyze.ReadAnalysis(bytes.NewReader(reportOutput.Bytes()))
+		require.NoError(t, err)
+		readDir.UpdateStats(false)
+		assert.Equal(t, int64(4096), readDir.OwnUsage)
+		// root (4096) + nested (4096) + deep.bin (8192)
+		assert.Equal(t, int64(16384), readDir.GetUsage())
+	})
+}
