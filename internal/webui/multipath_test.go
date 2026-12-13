@@ -1,6 +1,10 @@
 package webui
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"testing"
 
@@ -63,8 +67,32 @@ func TestFindNodeRejectsPathOutsideEveryRoot(t *testing.T) {
 	}
 	waitDone(t, ui)
 
-	if _, err := ui.findNode(filepath.Join(t.TempDir(), "elsewhere")); err == nil {
-		t.Error("expected an error for a path outside every scanned root")
+	if _, err := ui.findNode(filepath.Join(t.TempDir(), "elsewhere")); !errors.Is(err, errOutsideRoot) {
+		t.Errorf("findNode outside every root: got %v, want %v", err, errOutsideRoot)
+	}
+}
+
+func TestFindNodeReturnsNotFoundForMissingPathInsideRoot(t *testing.T) {
+	ui := newTestUI()
+	first := makeTree(t)
+	second := makeTree(t)
+
+	if err := ui.AnalyzePaths([]string{first, second}); err != nil {
+		t.Fatalf("AnalyzePaths: %v", err)
+	}
+	waitDone(t, ui)
+
+	missing := filepath.Join(first, "does-not-exist")
+	if _, err := ui.findNode(missing); !errors.Is(err, errNotFound) {
+		t.Fatalf("findNode(%q) = %v, want %v", missing, err, errNotFound)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "http://localhost/api/v1/nodes?path="+url.QueryEscape(missing), nil)
+	rec := httptest.NewRecorder()
+	ui.handleNodes(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("GET /api/v1/nodes for missing path in multi-path mode: status = %d, want %d (body: %s)",
+			rec.Code, http.StatusNotFound, rec.Body.String())
 	}
 }
 

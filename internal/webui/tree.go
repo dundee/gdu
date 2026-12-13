@@ -126,10 +126,18 @@ func (ui *UI) findNode(path string) (fs.Item, error) {
 	// The virtual top level dir has no path of its own, so paths are resolved
 	// against each of the scanned roots it holds instead.
 	if analyze.IsVirtualRootDir(root) {
+		foundRoot := false
 		for child := range root.GetFiles(fs.SortByName, fs.SortAsc) {
-			if node, err := descendFrom(child, child.GetPath(), cleanPath); err == nil {
+			node, err := descendFrom(child, child.GetPath(), cleanPath)
+			if err == nil {
 				return node, nil
 			}
+			if errors.Is(err, errNotFound) {
+				foundRoot = true
+			}
+		}
+		if foundRoot {
+			return nil, errNotFound
 		}
 		return nil, errOutsideRoot
 	}
