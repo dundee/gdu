@@ -407,6 +407,14 @@ func TestMatchesTypeFilter(t *testing.T) {
 	ui.typeFilterValue = ".go" // with leading dot
 	assert.True(t, ui.matchesTypeFilter("main.go", false))
 
+	ui.typeFilterValue = ".go, .yaml" // spaces around comma with leading dots
+	assert.True(t, ui.matchesTypeFilter("main.go", false))
+	assert.True(t, ui.matchesTypeFilter("config.yaml", false))
+	assert.False(t, ui.matchesTypeFilter("data.json", false))
+
+	ui.typeFilterValue = " .go " // leading and trailing spaces with leading dot
+	assert.True(t, ui.matchesTypeFilter("main.go", false))
+
 	ui.typeFilterValue = "GO" // case insensitive
 	assert.True(t, ui.matchesTypeFilter("main.go", false))
 
