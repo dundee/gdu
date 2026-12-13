@@ -14,11 +14,13 @@ import (
 
 // displayName prepares a file name for a tview cell: in display order,
 // unless the terminal reorders right-to-left text itself, and escaped.
+// Direction controls are dropped either way, so that a name cannot pass for
+// another one.
 func (ui *UI) displayName(name string) string {
-	if !ui.noBidi {
-		name = visualOrder(name)
+	if ui.noBidi {
+		return tview.Escape(dropBidiControls(name))
 	}
-	return tview.Escape(name)
+	return tview.Escape(visualOrder(name))
 }
 
 // displayPath is displayName for a path. Each segment is ordered on its own,
@@ -26,7 +28,7 @@ func (ui *UI) displayName(name string) string {
 // directories have right-to-left names.
 func (ui *UI) displayPath(path string) string {
 	if ui.noBidi || !mayHaveRightToLeft(path) {
-		return tview.Escape(path)
+		return tview.Escape(dropBidiControls(path))
 	}
 	var b strings.Builder
 	b.Grow(len(path))
@@ -84,12 +86,7 @@ func visualOrder(s string) string {
 }
 
 func visualOrderLine(line string) string {
-	line = strings.Map(func(r rune) rune {
-		if isBidiControl(r) {
-			return -1
-		}
-		return r
-	}, line)
+	line = dropBidiControls(line)
 	if !mayHaveRightToLeft(line) {
 		return line
 	}
@@ -252,6 +249,16 @@ func mayHaveRightToLeft(s string) bool {
 func isParagraphSeparator(r rune) bool {
 	prop, _ := xbidi.LookupRune(r)
 	return prop.Class() == xbidi.B
+}
+
+// dropBidiControls removes the direction controls from s.
+func dropBidiControls(s string) string {
+	return strings.Map(func(r rune) rune {
+		if isBidiControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // isBidiControl reports whether r is an invisible direction mark or
