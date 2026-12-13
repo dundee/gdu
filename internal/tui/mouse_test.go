@@ -3,6 +3,7 @@ package tui
 import (
 	"bytes"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/dundee/gdu/v6/internal/config"
@@ -183,16 +184,21 @@ func TestDoubleClickNoViewFile(t *testing.T) {
 	ui.noViewFile = true
 	previousHeaderText := ui.header.GetText(false)
 
-	doubleClick(ui)
-	assert.False(t, ui.pages.HasPage("file"))
-	assert.Equal(t, " Viewing files is disabled!", ui.header.GetText(false))
+	synctest.Test(t, func(t *testing.T) {
+		queued := len(app.GetUpdateDraws())
+		doubleClick(ui)
+		assert.False(t, ui.pages.HasPage("file"))
+		assert.Equal(t, " Viewing files is disabled!", ui.header.GetText(false))
 
-	time.Sleep(2100 * time.Millisecond)
-	for _, f := range ui.app.(*testapp.MockedApp).GetUpdateDraws() {
-		f()
-	}
+		// Advance the fake clock and wait for showMessage to queue its redraw.
+		time.Sleep(messageTimeout)
+		synctest.Wait()
+		for _, f := range app.GetUpdateDraws()[queued:] {
+			f()
+		}
 
-	assert.Equal(t, previousHeaderText, ui.header.GetText(false))
+		assert.Equal(t, previousHeaderText, ui.header.GetText(false))
+	})
 }
 
 func TestScroll(t *testing.T) {
