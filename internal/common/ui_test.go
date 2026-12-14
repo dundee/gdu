@@ -23,7 +23,7 @@ func TestFormatNumber(t *testing.T) {
 // The scan settings are kept by the UI and passed to each scan, whichever
 // analyzer is set.
 func TestScanSettingsAreScanOptions(t *testing.T) {
-	filter, err := timefilter.NewTimeFilter("2000-01-01", "", "", "", time.Now(), time.UTC)
+	filter, err := timefilter.NewTimeFilter("2000-01-01", "", "", "", time.Now())
 	require.NoError(t, err)
 	ui := NewUI(nil, &config.Settings{Scan: config.Scan{
 		FollowSymlinks:  true,

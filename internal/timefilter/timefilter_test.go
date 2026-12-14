@@ -117,7 +117,7 @@ func TestNewTimeFilter(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			filter, err := NewTimeFilter(tt.since, tt.until, tt.maxAge, tt.minAge, now, loc)
+			filter, err := NewTimeFilter(tt.since, tt.until, tt.maxAge, tt.minAge, now)
 
 			if tt.expectError {
 				if err == nil {
@@ -152,7 +152,7 @@ func TestFormatForDisplayUntilDateOnly(t *testing.T) {
 
 	now := time.Date(2025, 8, 11, 12, 0, 0, 0, loc)
 
-	filter, err := NewTimeFilter("", "2026-08-01", "", "", now, loc)
+	filter, err := NewTimeFilter("", "2026-08-01", "", "", now)
 	if err != nil {
 		t.Fatalf("Failed to create time filter: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestFormatForDisplayUntilInstant(t *testing.T) {
 
 	now := time.Date(2025, 8, 11, 12, 0, 0, 0, loc)
 
-	filter, err := NewTimeFilter("", "2026-08-01T10:00:00Z", "", "", now, loc)
+	filter, err := NewTimeFilter("", "2026-08-01T10:00:00Z", "", "", now)
 	if err != nil {
 		t.Fatalf("Failed to create time filter: %v", err)
 	}

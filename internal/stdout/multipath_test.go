@@ -98,7 +98,7 @@ func TestAnalyzePathsKeepsAnalyzerSettings(t *testing.T) {
 		s := &config.Settings{Display: config.Display{ApparentSize: true, Summarize: true, NoPrefix: true}}
 		if filtered {
 			// only files modified after 2999, so none
-			filter, err := timefilter.NewTimeFilter("2999-01-01", "", "", "", time.Now(), time.UTC)
+			filter, err := timefilter.NewTimeFilter("2999-01-01", "", "", "", time.Now())
 			require.NoError(t, err)
 			s.Scan.TimeFilter, s.Scan.TimeLocation = filter, time.UTC
 		}

@@ -142,7 +142,7 @@ func TestShowSummaryApparentSizeForFilePath(t *testing.T) {
 
 func TestAnalyzeDirectFileWithTimeFilter(t *testing.T) {
 	cutoff := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
-	filter, err := timefilter.NewTimeFilter("2025-01-01", "", "", "", cutoff, time.UTC)
+	filter, err := timefilter.NewTimeFilter("2025-01-01", "", "", "", cutoff)
 	require.NoError(t, err)
 	settings := &config.Settings{Scan: config.Scan{TimeFilter: filter, TimeLocation: time.UTC}}
 

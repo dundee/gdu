@@ -207,7 +207,7 @@ func (a *App) scanSettings(paths []string) (config.Scan, error) {
 
 	if f.Since != "" || f.Until != "" || f.MaxAge != "" || f.MinAge != "" {
 		loc := time.Local
-		filter, err := timefilter.NewTimeFilter(f.Since, f.Until, f.MaxAge, f.MinAge, time.Now(), loc)
+		filter, err := timefilter.NewTimeFilter(f.Since, f.Until, f.MaxAge, f.MinAge, time.Now())
 		if err != nil {
 			return scan, fmt.Errorf("invalid time filter: %w", err)
 		}
