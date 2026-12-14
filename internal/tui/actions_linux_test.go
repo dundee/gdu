@@ -4,6 +4,7 @@ package tui
 
 import (
 	"bytes"
+	"path/filepath"
 	"testing"
 
 	"github.com/dundee/gdu/v6/internal/config"
@@ -17,7 +18,7 @@ func TestShowDevicesWithError(t *testing.T) {
 	app, simScreen := testapp.CreateTestAppWithSimScreen(50, 50)
 	defer simScreen.Fini()
 
-	getter := device.LinuxDevicesInfoGetter{MountsPath: "/xyzxyz"}
+	getter := device.LinuxDevicesInfoGetter{MountsPath: filepath.Join(t.TempDir(), "missing")}
 
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
 	err := ui.ListDevices(getter)

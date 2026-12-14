@@ -15,6 +15,9 @@ import (
 )
 
 func TestDeleteNodeEndpointPropagatesRemovalError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can delete from a directory without permissions")
+	}
 	ui := newTestUI()
 	root := makeTree(t)
 	scan(t, ui, root)

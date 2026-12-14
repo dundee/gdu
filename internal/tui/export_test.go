@@ -195,6 +195,9 @@ func TestExportAnalysisWithName(t *testing.T) {
 }
 
 func TestExportAnalysisWithoutRights(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to a file without write permission")
+	}
 	parentDir := &analyze.Dir{
 		File: &analyze.File{
 			Name: "parent",
