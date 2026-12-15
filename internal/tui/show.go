@@ -90,6 +90,15 @@ func (ui *UI) followCurrentDirWithCwd() {
 	slog.Info("changing cwd", "path", ui.currentDirPath)
 }
 
+// isIgnored checks the entry, not its current position in the table.
+func (ui *UI) isIgnored(item fs.Item) bool {
+	if len(ui.ignoredPaths) == 0 {
+		return false
+	}
+	_, ignored := ui.ignoredPaths[item.GetPath()]
+	return ignored
+}
+
 // nolint: funlen // Why: complex function
 func (ui *UI) showDir() {
 	defer ui.readTree()()
@@ -131,11 +140,9 @@ func (ui *UI) showDir() {
 
 	sortBy, sortOrder := ui.getSortParams()
 
-	i := rowIndex
 	maxima = rowMaxima{}
 	for item := range ui.currentDir.GetFiles(sortBy, sortOrder) {
-		if _, ignored := ui.ignoredRows[i]; ignored {
-			i++
+		if ui.isIgnored(item) {
 			continue
 		}
 
@@ -150,7 +157,6 @@ func (ui *UI) showDir() {
 			maxima.usage += item.GetUsage()
 			maxima.count += count
 		}
-		i++
 	}
 
 	for item := range ui.currentDir.GetFiles(sortBy, sortOrder) {
@@ -167,7 +173,7 @@ func (ui *UI) showDir() {
 			continue
 		}
 
-		_, ignored := ui.ignoredRows[rowIndex]
+		ignored := ui.isIgnored(item)
 
 		if !ignored {
 			totalUsage += item.GetUsage()

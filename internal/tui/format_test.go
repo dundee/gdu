@@ -127,7 +127,6 @@ func TestIgnored(t *testing.T) {
 
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
-	ui.ignoredRows[0] = struct{}{}
 	ui.useOldSizeBar = true
 
 	dir := &analyze.Dir{

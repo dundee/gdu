@@ -386,5 +386,5 @@ func TestIgnoreParent(t *testing.T) {
 	ui.keyPressed(tcell.NewEventKey(tcell.KeyRight, 'l', 0))
 	ui.keyPressed(tcell.NewEventKey(tcell.KeyRune, 'I', 0))
 
-	assert.Equal(t, len(ui.ignoredRows), 0)
+	assert.Equal(t, len(ui.ignoredPaths), 0)
 }
