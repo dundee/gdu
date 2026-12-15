@@ -156,9 +156,7 @@ func TestFollowSymlinkErr(t *testing.T) {
 		"test_dir/nested/file3")
 	assert.Nil(t, err)
 
-	err = os.Symlink(
-		"test_dir/nested",
-		"test_dir/some_dir")
+	err = os.Symlink("nested", "test_dir/some_dir")
 	assert.Nil(t, err)
 
 	_, err = followSymlink("xxx", false)
