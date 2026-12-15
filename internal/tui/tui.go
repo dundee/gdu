@@ -56,7 +56,7 @@ type UI struct {
 	newDeleter              func(roots []string) itemDeleter
 	exec                    func(argv0 string, argv []string, envv []string) error
 	changeCwdFn             func(string) error
-	ignoredRows             map[int]struct{}
+	ignoredPaths            map[string]struct{}
 	markedItems             map[fs.Item]struct{}
 	markedPaths             []string
 	parentRowShown          bool
@@ -161,7 +161,7 @@ func CreateUI(app TermApplication, screen tcell.Screen, output io.Writer, analyz
 		currentItemNameMaxLen:   70,
 		defaultSortBy:           "size",
 		defaultSortOrder:        "desc",
-		ignoredRows:             make(map[int]struct{}),
+		ignoredPaths:            make(map[string]struct{}),
 		markedItems:             make(map[fs.Item]struct{}),
 		exportName:              "export.json",
 		noDelete:                false,

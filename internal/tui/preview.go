@@ -23,7 +23,7 @@ func (ui *UI) enterPreview() {
 	ui.previewSavedDir = ui.currentDir
 	ui.currentDir = root
 	ui.markedItems = make(map[fs.Item]struct{})
-	ui.ignoredRows = make(map[int]struct{})
+	ui.ignoredPaths = make(map[string]struct{})
 	ui.pages.RemovePage("progress")
 	ui.showDir()
 	ui.table.Select(0, 0)

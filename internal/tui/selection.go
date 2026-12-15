@@ -29,7 +29,7 @@ func (ui *UI) fileItemSelected(row, column int) {
 	ui.hideFilterInput()
 	ui.hideTypeFilterInput()
 	ui.markedItems = make(map[fs.Item]struct{})
-	ui.ignoredRows = make(map[int]struct{})
+	ui.ignoredPaths = make(map[string]struct{})
 	ui.showDir()
 
 	// while previewing a mid-scan snapshot there is no stable top dir to anchor

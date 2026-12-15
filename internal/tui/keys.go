@@ -462,15 +462,26 @@ func (ui *UI) ignoreItem() {
 		return
 	}
 	// do not allow ignoring parent dir
-	if _, ok := ui.selectedRowItem(); !ok {
+	item, ok := ui.selectedRowItem()
+	if !ok {
 		return
 	}
 	row, _ := ui.table.GetSelection()
 
-	if _, ok := ui.ignoredRows[row]; ok {
-		delete(ui.ignoredRows, row)
+	unlock := ui.readTree()
+	// A collapsed row points at its deepest directory for navigation. The
+	// totals, however, count the immediate child in the current directory.
+	if ui.collapsePath {
+		for parent := item.GetParent(); parent != nil && parent.GetPath() != ui.currentDirPath; parent = item.GetParent() {
+			item = parent
+		}
+	}
+	path := item.GetPath()
+	unlock()
+	if _, ignored := ui.ignoredPaths[path]; ignored {
+		delete(ui.ignoredPaths, path)
 	} else {
-		ui.ignoredRows[row] = struct{}{}
+		ui.ignoredPaths[path] = struct{}{}
 	}
 	ui.showDir()
 	// select next row if possible
