@@ -383,7 +383,7 @@ func TestCreateUIAppliesSettings(t *testing.T) {
 	simScreen := testapp.CreateSimScreen()
 	defer simScreen.Fini()
 
-	tf, err := timefilter.NewTimeFilter("", "", "1h", "", time.Now(), time.UTC)
+	tf, err := timefilter.NewTimeFilter("", "", "1h", "", time.Now())
 	require.NoError(t, err)
 
 	ui := CreateUI(testapp.CreateMockedApp(true), simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{

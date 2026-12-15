@@ -6,12 +6,6 @@ import (
 )
 
 func TestParseSince(t *testing.T) {
-	// Use America/Vancouver timezone for testing (UTC-7 or UTC-8 depending on DST)
-	loc, err := time.LoadLocation("America/Vancouver")
-	if err != nil {
-		t.Fatalf("Failed to load timezone: %v", err)
-	}
-
 	tests := []struct {
 		name        string
 		input       string
@@ -76,7 +70,7 @@ func TestParseSince(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := parseTimeValue(tt.input, loc)
+			result, err := parseTimeValue(tt.input)
 
 			if tt.expectError {
 				if err == nil {

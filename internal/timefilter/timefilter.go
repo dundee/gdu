@@ -15,7 +15,7 @@ var durationPartRE = regexp.MustCompile(`(\d+)(mo|s|m|h|d|w|y)`)
 // TimeBound represents a parsed time filter value that can be either an instant or a date-only value
 type TimeBound struct {
 	instant  *time.Time // absolute instant (UTC)
-	dateOnly *time.Time // at local midnight; only YYYY-MM-DD will set this
+	dateOnly *time.Time // calendar date stored at UTC midnight, not an instant
 }
 
 // IsEmpty returns true if the TimeBound has no filter criteria
@@ -30,12 +30,12 @@ type TimeFilter struct {
 }
 
 // NewTimeFilter creates a new TimeFilter with the given parameters
-func NewTimeFilter(since, until, maxAge, minAge string, now time.Time, loc *time.Location) (*TimeFilter, error) {
+func NewTimeFilter(since, until, maxAge, minAge string, now time.Time) (*TimeFilter, error) {
 	tf := &TimeFilter{}
 
 	// Parse since
 	if since != "" {
-		sinceBound, err := parseTimeValue(since, loc)
+		sinceBound, err := parseTimeValue(since)
 		if err != nil {
 			return nil, fmt.Errorf("invalid --since value: %w", err)
 		}
@@ -46,7 +46,7 @@ func NewTimeFilter(since, until, maxAge, minAge string, now time.Time, loc *time
 
 	// Parse until
 	if until != "" {
-		untilBound, err := parseTimeValue(until, loc)
+		untilBound, err := parseTimeValue(until)
 		if err != nil {
 			return nil, fmt.Errorf("invalid --until value: %w", err)
 		}
@@ -146,20 +146,14 @@ func includeByTimeBound(mtime time.Time, tb TimeBound, loc *time.Location, isUnt
 	}
 
 	if tb.dateOnly != nil {
-		// For date-only comparisons, adjust the bound to cover the whole day.
-		boundDate := tb.dateOnly.In(loc)
-
+		// Compare local calendar dates, not local midnight instants. Some
+		// time zones skip or repeat midnight during an offset change.
+		year, month, day := mtime.In(loc).Date()
+		fileDate := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 		if isUntil {
-			// For `until`, we want to include the entire day.
-			// So the upper bound is the beginning of the *next* day.
-			upperBound := time.Date(boundDate.Year(), boundDate.Month(), boundDate.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1)
-			return mtime.Before(upperBound)
+			return !fileDate.After(*tb.dateOnly)
 		}
-
-		// For `since`, we want to include the entire day.
-		// So the lower bound is the beginning of that day.
-		lowerBound := time.Date(boundDate.Year(), boundDate.Month(), boundDate.Day(), 0, 0, 0, 0, loc)
-		return !mtime.Before(lowerBound) // inclusive (>=)
+		return !fileDate.Before(*tb.dateOnly)
 	}
 
 	return true
@@ -230,7 +224,7 @@ func parseDuration(input string) (time.Duration, error) {
 }
 
 // parseTimeValue parses a time value into either a timestamp instant or a date-only value
-func parseTimeValue(arg string, loc *time.Location) (TimeBound, error) {
+func parseTimeValue(arg string) (TimeBound, error) {
 	if arg == "" {
 		return TimeBound{}, nil
 	}
@@ -242,8 +236,8 @@ func parseTimeValue(arg string, loc *time.Location) (TimeBound, error) {
 
 	// 2) Try strict YYYY-MM-DD
 	if len(arg) == 10 {
-		if d, err := time.ParseInLocation("2006-01-02", arg, loc); err == nil {
-			// dateOnly uses local date; we will compare date parts only
+		if d, err := time.Parse("2006-01-02", arg); err == nil {
+			// Keep the calendar date independent of local midnight transitions.
 			return TimeBound{dateOnly: &d}, nil
 		}
 	}

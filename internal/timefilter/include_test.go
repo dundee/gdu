@@ -78,7 +78,7 @@ func TestIncludeBySince(t *testing.T) {
 			}
 
 			// Parse since bound
-			sinceBound, err := parseTimeValue(tt.sinceArg, loc)
+			sinceBound, err := parseTimeValue(tt.sinceArg)
 			if err != nil {
 				t.Fatalf("Failed to parse since arg: %v", err)
 			}
@@ -257,7 +257,7 @@ func TestTimeFilterIncludeByTimeFilter(t *testing.T) {
 			}
 
 			// Create time filter
-			filter, err := NewTimeFilter(tt.since, tt.until, tt.maxAge, tt.minAge, now, loc)
+			filter, err := NewTimeFilter(tt.since, tt.until, tt.maxAge, tt.minAge, now)
 			if err != nil {
 				t.Fatalf("Failed to create time filter: %v", err)
 			}
@@ -387,7 +387,7 @@ func TestIncludeByTimeBound(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Parse time bound
-			bound, err := parseTimeValue(tt.boundArg, loc)
+			bound, err := parseTimeValue(tt.boundArg)
 			if err != nil {
 				t.Fatalf("Failed to parse time bound: %v", err)
 			}
