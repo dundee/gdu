@@ -1,6 +1,7 @@
 #! /usr/bin/env python3
 
 import os
+import re
 
 def get_factor(line):
     parts = line.split('|')
@@ -43,7 +44,9 @@ for file in os.listdir('.'):
 
     with open(file, 'w') as fp:
         if 'Change' in lines[0]:
-            lines[0] = "| Command | Mean Wall Time [s] | Factor |\n"
+            unit = re.search(r'\[(\w+)\]', lines[0]).group(1)
+            lines[0] = f"| Command | Mean Wall Time [{unit}] | Factor |\n"
+            lines[1] = "|:---|---:|---:|\n"
 
         fp.write(''.join(lines[0:2]))
         fp.write(''.join(data))
