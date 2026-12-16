@@ -222,6 +222,36 @@ func TestBrokenSymlinkSkipped(t *testing.T) {
 	assert.Equal(t, '!', dir.Files[0].GetFlag())
 }
 
+func TestBrokenRelativeSymlinkNotResolvedFromWorkingDir(t *testing.T) {
+	t.Chdir(t.TempDir())
+	fin := testdir.CreateTestDir()
+	defer fin()
+
+	err := os.Mkdir("test_dir/empty", 0o644)
+	assert.Nil(t, err)
+
+	// file3 points to test_dir/nested/data, which does not exist, while a
+	// data file does in the working directory
+	err = os.WriteFile("data", make([]byte, 1000), 0o600)
+	assert.Nil(t, err)
+	err = os.Symlink("data", "test_dir/nested/file3")
+	assert.Nil(t, err)
+
+	analyzer := CreateAnalyzer()
+	dir := analyzer.AnalyzeDir(context.Background(), "test_dir", Options{
+		IgnoreFile:     func(_ string) bool { return false },
+		FollowSymlinks: true,
+	}).(*Dir)
+	dir.UpdateStats(false)
+
+	sort.Sort(sort.Reverse(dir.Files))
+
+	assert.Equal(t, int64(7+512), dir.Size)
+	assert.Equal(t, int64(6), dir.ItemCount)
+
+	assert.Equal(t, '!', dir.Files[0].GetFlag())
+}
+
 func BenchmarkAnalyzeDir(b *testing.B) {
 	fin := testdir.CreateTestDir()
 	defer fin()

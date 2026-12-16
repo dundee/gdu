@@ -156,9 +156,7 @@ func TestFollowSymlinkErr(t *testing.T) {
 		"test_dir/nested/file3")
 	assert.Nil(t, err)
 
-	err = os.Symlink(
-		"test_dir/nested",
-		"test_dir/some_dir")
+	err = os.Symlink("nested", "test_dir/some_dir")
 	assert.Nil(t, err)
 
 	_, err = followSymlink("xxx", false)
@@ -173,4 +171,21 @@ func TestFollowSymlinkErr(t *testing.T) {
 	res, err := followSymlink("test_dir/some_dir", true)
 	assert.Equal(t, nil, res)
 	assert.NoError(t, err)
+}
+
+func TestFollowBrokenRelativeSymlinkKeepsTargetAsIs(t *testing.T) {
+	fin := testdir.CreateTestDir()
+	defer fin()
+
+	// both links are broken even though test_dir/nested/file2 exists
+	err := os.Symlink("missing/../file2", "test_dir/nested/file3")
+	assert.Nil(t, err)
+	err = os.Symlink("file2/", "test_dir/nested/file4")
+	assert.Nil(t, err)
+
+	_, err = followSymlink("test_dir/nested/file3", false)
+	assert.Error(t, err)
+
+	_, err = followSymlink("test_dir/nested/file4", false)
+	assert.Error(t, err)
 }

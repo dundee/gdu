@@ -39,6 +39,12 @@ func followSymlink(path string, gitAnnexedSize bool) (tInfo os.FileInfo, err err
 			tInfo = annex.AnnexedFileInfo(tInfo, name)
 			return tInfo, nil
 		}
+		// a relative target is relative to the link, not to the working directory
+		if !filepath.IsAbs(target) {
+			// filepath.Join would clean away components such as "missing/.." or a
+			// trailing slash, which are what make the link broken
+			target = filepath.Dir(path) + string(os.PathSeparator) + target //nolint:gocritic // see above
+		}
 	}
 
 	tInfo, err = os.Lstat(target)
