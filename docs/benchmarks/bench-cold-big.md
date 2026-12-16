@@ -1,5 +1,5 @@
 | Command | Mean Wall Time [s] | Factor |
-|:---|---:|---:|:---|
+|:---|---:|---:|
 | `diskus /` | 6.310 | 1.00 |
 | `gdu -npc /` | 7.786 | 1.23 |
 | `GOMAXPROCS=5 gdu -npc /` | 8.609 | 1.36 |
