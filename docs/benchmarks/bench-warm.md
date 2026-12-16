@@ -1,5 +1,5 @@
-| Command | Mean Wall Time [s] | Factor |
-|:---|---:|---:|:---|
+| Command | Mean Wall Time [ms] | Factor |
+|:---|---:|---:|
 | `diskus ~` | 182.5 ± 3.3 | 1.00 |
 | `pdu ~` | 193.8 ± 2.9 | 1.06 |
 | `gdu -npc ~` | 236.3 ± 12.7 | 1.29 |
