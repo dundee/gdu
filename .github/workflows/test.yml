@@ -53,6 +53,27 @@ jobs:
         # lets the darwin-only test move a file into the runner's real Trash
         GDU_TEST_SYSTEM_TRASH: "1"
 
+  windows-tests:
+    runs-on: windows-latest
+    steps:
+    - name: Install Go
+      uses: actions/setup-go@v7.1.0
+      with:
+        go-version: 1.27.x
+    - name: Checkout code
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
+    - name: Run Windows-only tests
+      shell: bash
+      run: |
+        for package in ./pkg/analyze ./internal/remove; do
+          dir=${package#./}
+          tests=$(grep -h '^func Test' "$dir"/*_windows_test.go | sed -E 's/^func (Test[^(]+).*/\1/' | paste -sd'|' -)
+          printf 'Running %s Windows tests: %s\n' "$package" "$tests"
+          go test -v -run "^(${tests})$" "$package"
+        done
+
   govulncheck:
     runs-on: ubuntu-latest
     steps:
