@@ -226,6 +226,45 @@ func TestIgnoreByRelativePattern(t *testing.T) {
 	assert.False(t, shouldBeIgnored("xxx", "test_dir/xxx"))
 }
 
+// The working directory is a literal part of the absolute twin of a relative
+// pattern, so regexp metacharacters in its name neither break the pattern nor
+// change what it matches.
+func TestIgnoreByRelativePatternInDirWithRegexpChars(t *testing.T) {
+	for _, dirName := range []string{"my(proj", "c++", "Program Files (x86)", "a.b[1]"} {
+		t.Run(dirName, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), dirName)
+			require.NoError(t, os.Mkdir(dir, 0o755))
+			t.Chdir(dir)
+			cwd, err := os.Getwd()
+			require.NoError(t, err)
+
+			ui := newTestUI()
+			require.NoError(t, ui.SetIgnoreDirPatterns([]string{"node_[a-z]+"}))
+			shouldBeIgnored := ui.CreateIgnoreFunc()
+
+			assert.True(t, shouldBeIgnored("node_modules", "node_modules"))
+			assert.True(t, shouldBeIgnored("node_modules", filepath.Join(cwd, "node_modules")))
+			assert.False(t, shouldBeIgnored("other", filepath.Join(cwd, "other")))
+		})
+	}
+}
+
+func TestIgnoreByRelativePatternWithParentDirInDirWithRegexpChars(t *testing.T) {
+	parent := filepath.Join(t.TempDir(), "c++")
+	dir := filepath.Join(parent, "sub")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	t.Chdir(dir)
+	cwd, err := os.Getwd()
+	require.NoError(t, err)
+
+	ui := newTestUI()
+	require.NoError(t, ui.SetIgnoreDirPatterns([]string{"../cache"}))
+	shouldBeIgnored := ui.CreateIgnoreFunc()
+
+	assert.True(t, shouldBeIgnored("cache", filepath.Join(filepath.Dir(cwd), "cache")))
+	assert.False(t, shouldBeIgnored("cache", filepath.Join(cwd, "cache")))
+}
+
 func TestIgnoreFromFileWithRelativePaths(t *testing.T) {
 	ignoreFile := filepath.Join(t.TempDir(), "ignore")
 	require.NoError(t, os.WriteFile(ignoreFile, []byte("test_dir/aaa\nnode_modules/[^/]+\n"), 0o600))
