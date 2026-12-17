@@ -18,13 +18,13 @@
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
     "@types/d3-hierarchy": "^3.1.7",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@typescript/native-preview": "latest",
     "@vitejs/plugin-react": "^6.3.1",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.3",
     "vitest": "^5.1.2"
   }
 }
