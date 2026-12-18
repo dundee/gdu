@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -173,4 +174,36 @@ func TestCheckWritableChangesNothing(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "old", string(content))
 	assertOnlyFiles(t, dir, "report.json")
+}
+
+func TestOutputFileAsDirectoryFailsBeforeScanning(t *testing.T) {
+	dir := t.TempDir()
+
+	_, err := newOutputFile(dir)
+	assert.ErrorContains(t, err, "opening output file")
+	if runtime.GOOS != "windows" {
+		assert.ErrorContains(t, err, "is a directory")
+	}
+
+	app := App{
+		Flags:       &Flags{LogFile: "/dev/null", OutputFile: dir},
+		Args:        []string{"/nonexistent-dir-to-scan"},
+		Writer:      &bytes.Buffer{},
+		Getter:      testdev.DevicesInfoGetterMock{},
+		PathChecker: os.Stat,
+	}
+	err = app.Run()
+	assert.ErrorContains(t, err, "opening output file")
+	if runtime.GOOS != "windows" {
+		assert.ErrorContains(t, err, "is a directory")
+	}
+
+	if runtime.GOOS != "windows" {
+		link := filepath.Join(t.TempDir(), "dir-link")
+		require.NoError(t, os.Symlink(dir, link))
+
+		_, err = newOutputFile(link)
+		assert.ErrorContains(t, err, "opening output file")
+		assert.ErrorContains(t, err, "is a directory")
+	}
 }

@@ -42,7 +42,7 @@ func newOutputFile(path string) (*outputFile, error) {
 func checkWritable(target string) error {
 	info, err := os.Stat(target)
 	if err == nil {
-		if !info.Mode().IsRegular() {
+		if !info.Mode().IsRegular() && !info.IsDir() {
 			return nil
 		}
 		file, err := os.OpenFile(target, os.O_WRONLY, 0)
