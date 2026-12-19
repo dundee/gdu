@@ -47,6 +47,25 @@ func TestMountInfoEscapedMountpoint(t *testing.T) {
 	assert.Equal(t, "nfs", mounts[0].Fstype)
 }
 
+func TestMountInfoOctalEscapes(t *testing.T) {
+	// The kernel writes a space, tab, newline or backslash as \ooo.
+	mounts, err := readMountsFile(strings.NewReader(
+		`42 20 8:1 / /mnt/back\134slash\011tab rw shared:2 - ext4 /dev/disk/by-label/data\040disk rw
+43 20 8:2 / /mnt/new\012line rw - ext4 /dev/sdb1 rw`))
+
+	require.NoError(t, err)
+	require.Len(t, mounts, 2)
+	assert.Equal(t, "/mnt/back\\slash\ttab", mounts[0].MountPoint)
+	assert.Equal(t, "/dev/disk/by-label/data disk", mounts[0].Name)
+	assert.Equal(t, "/mnt/new\nline", mounts[1].MountPoint)
+
+	mounts, err = readMountsFile(strings.NewReader(`/dev/sdc1 /mnt/legacy\134mount ext4 rw 0 0`))
+
+	require.NoError(t, err)
+	require.Len(t, mounts, 1)
+	assert.Equal(t, "/mnt/legacy\\mount", mounts[0].MountPoint)
+}
+
 func TestMalformedMountInfoLinesAreSkipped(t *testing.T) {
 	mounts, err := readMountsFile(strings.NewReader(`
 20 1 0:11

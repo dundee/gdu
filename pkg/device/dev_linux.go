@@ -64,7 +64,7 @@ func readMountsFile(file io.Reader) (mounts Devices, err error) {
 		switch {
 		case separator >= 6 && len(parts) >= separator+4:
 			mount := &Device{
-				Name:         parts[separator+2],
+				Name:         unescapeString(parts[separator+2]),
 				MountPoint:   unescapeString(parts[4]),
 				Fstype:       parts[separator+1],
 				FilesystemID: parseFilesystemID(parts[2]),
@@ -74,7 +74,7 @@ func readMountsFile(file io.Reader) (mounts Devices, err error) {
 			byID[parts[0]] = mount
 		case len(parts) >= 3 && strings.HasPrefix(parts[1], "/"):
 			mounts = append(mounts, &Device{
-				Name:       parts[0],
+				Name:       unescapeString(parts[0]),
 				MountPoint: unescapeString(parts[1]),
 				Fstype:     parts[2],
 			})
@@ -143,8 +143,29 @@ func processMounts(mounts Devices, ignoreErrors bool) (devices Devices, err erro
 	return devices, nil
 }
 
+// unescapeString decodes the \ooo octal escapes that the kernel writes in
+// mountinfo and mounts for a space, tab, newline or backslash in a field.
 func unescapeString(str string) string {
-	return strings.ReplaceAll(str, "\\040", " ")
+	if !strings.Contains(str, `\`) {
+		return str
+	}
+	buf := make([]byte, 0, len(str))
+	for i := 0; i < len(str); i++ {
+		if str[i] == '\\' && i+3 < len(str) && isOctalByte(str[i+1:i+4]) {
+			buf = append(buf, (str[i+1]-'0')<<6|(str[i+2]-'0')<<3|(str[i+3]-'0'))
+			i += 3
+			continue
+		}
+		buf = append(buf, str[i])
+	}
+	return string(buf)
+}
+
+// isOctalByte reports whether digits are three octal digits that fit in a byte.
+func isOctalByte(digits string) bool {
+	return digits[0] >= '0' && digits[0] <= '3' &&
+		digits[1] >= '0' && digits[1] <= '7' &&
+		digits[2] >= '0' && digits[2] <= '7'
 }
 
 func parseFilesystemID(value string) *uint64 {
