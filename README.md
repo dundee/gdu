@@ -63,6 +63,7 @@ Flags:
   -I, --ignore-dirs-pattern strings    Path patterns to ignore (separated by comma)
   -X, --ignore-from string             Read path patterns to ignore from file
   -G, --ignore-from-gitignore string   Read directories to ignore from file with .gitignore-style patterns
+      --include-snapshots              Count nested btrfs subvolumes (snapshots), shown as empty 0 B entries by default
   -f, --input-file string              Import analysis from JSON file
       --interactive                    Force interactive mode even when output is not a TTY
   -l, --log-file string                Path to a logfile (default "/dev/null")

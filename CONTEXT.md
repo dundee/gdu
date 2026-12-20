@@ -33,6 +33,15 @@ instead of scanning again. It is **complete**, **stopped** (that of a stopped
 scan, kept like one), or **incomplete**: its scan never ended, as when gdu was
 killed, or failed to store part of it. An incomplete analysis is not loaded.
 
+## Snapshot
+
+A nested btrfs subvolume that is not mounted, such as those snapper and
+timeshift make. It shares its data with the original, so a scan lists it as an
+empty item flagged `S` and does not count it. Entering it scans it as its own
+scope: data shared between snapshots is counted once, by the first one that
+references it, and none of it counts toward the rest of the disk. Snapshots are
+read-only, so nothing in one can be deleted.
+
 ## Apparent size
 
 The size an item claims to be, i.e. the length of its contents.
