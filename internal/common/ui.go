@@ -40,6 +40,7 @@ type UI struct {
 	exclusiveSize   bool
 	annexedSize     bool
 	archiveBrowsing bool
+	skipSubvolumes  map[string]struct{}
 	timeFilter      analyze.TimeFilter
 	minSize         int64
 }
@@ -75,6 +76,12 @@ func NewUI(analyzer analyze.Analyzer, s *config.Settings) *UI {
 	if s.Scan.MinSize > 0 {
 		ui.FilteringFiles = true
 	}
+	if s.Scan.SkipSubvolumes != nil {
+		ui.skipSubvolumes = make(map[string]struct{}, len(s.Scan.SkipSubvolumes))
+		for _, mountPoint := range s.Scan.SkipSubvolumes {
+			ui.skipSubvolumes[mountPoint] = struct{}{}
+		}
+	}
 	return ui
 }
 
@@ -89,6 +96,7 @@ func (ui *UI) ScanOptions() analyze.Options {
 		AnnexedSize:     ui.annexedSize,
 		ExclusiveSize:   ui.exclusiveSize,
 		ArchiveBrowsing: ui.archiveBrowsing,
+		SkipSubvolumes:  ui.skipSubvolumes,
 	}
 }
 

@@ -2,7 +2,9 @@ package tui
 
 import (
 	"path/filepath"
+	"slices"
 
+	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/fs"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
@@ -428,6 +430,10 @@ func (ui *UI) handleDelete(action DeleteAction) {
 	// or the listing until the deletion runs cannot change it
 	targets := ui.selectedTargets()
 	if len(targets) == 0 {
+		return
+	}
+	if slices.ContainsFunc(targets, func(target deleteTarget) bool { return analyze.InSnapshotScope(target.item) }) {
+		ui.showMessage(snapshotReadOnlyMessage)
 		return
 	}
 	disabled := ui.noDelete || ui.noDeleteWithFilter

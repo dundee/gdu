@@ -211,6 +211,45 @@ func (s *Session) Rescan(ctx context.Context, dir fs.Item, observe Observer) fs.
 	return scanned
 }
 
+// ErrSnapshotNotInMemory is returned by ScanSnapshot for a tree not held in
+// memory, such as one stored with --db.
+var ErrSnapshotNotInMemory = errors.New("scanning snapshots needs the tree in memory, not --db")
+
+// ScanSnapshot scans placeholder, a skipped btrfs subvolume of the tree, as
+// its own scope, and puts the result in the tree in its place, which it
+// returns. Cancelling ctx stops the scan, which then leaves the tree as it
+// was and returns the error of ctx.
+//
+// It changes the tree holding TreeLock, which the caller must not hold.
+func (s *Session) ScanSnapshot(ctx context.Context, placeholder fs.Item, observe Observer) (fs.Item, error) {
+	if !analyze.CanScanSnapshot(placeholder) {
+		return nil, ErrSnapshotNotInMemory
+	}
+	analyzer := analyze.CreateSubvolumeAnalyzer()
+	s.mu.Lock()
+	s.analyzer, s.phase, s.current = analyzer, Scanning, 1
+	s.mu.Unlock()
+
+	stop := s.watch(observe, 1)
+	defer stop()
+
+	path := placeholder.GetPath()
+	slog.Info("scanning snapshot as its own scope", "path", path)
+	scanned := analyzer.AnalyzeDir(ctx, path, s.settings.ScanOptions())
+	if err := ctx.Err(); err != nil {
+		slog.Info("scan of snapshot cancelled, keeping the placeholder", "path", path)
+		return nil, err
+	}
+
+	s.tree.Lock()
+	defer s.tree.Unlock()
+	if err := analyze.AttachSnapshotScope(placeholder, scanned); err != nil {
+		slog.Warn("attaching scanned snapshot", "path", path, "err", err)
+		return nil, err
+	}
+	return scanned, nil
+}
+
 // Load reads an analysis exported as JSON and makes it the tree of the
 // session.
 func (s *Session) Load(input io.Reader) (analyze.Node, error) {
