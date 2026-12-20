@@ -48,7 +48,7 @@ func dirStats(path string) dirStat {
 // dirStatOf describes the directory stat is of.
 func dirStatOf(stat *unix.Stat_t) dirStat {
 	// Dev is int32 on some platforms
-	return dirStat{mtime: statMtime(stat), ownUsage: int64(stat.Blocks) * devBSize, dev: uint64(stat.Dev)}
+	return dirStat{mtime: statMtime(stat), ownUsage: int64(stat.Blocks) * devBSize, dev: uint64(stat.Dev), ino: uint64(stat.Ino)}
 }
 
 // infoOfStat describes the file stat is of, as infoOf does from its

@@ -61,10 +61,10 @@ func (s *topDirSink) readDir(node *topDirNode, stat dirStat, err error, entries 
 	mtime, ownUsage := stat.mtime, stat.ownUsage
 	if node.dir == nil {
 		node.totals = newRunningTotals(mtime, ownUsage)
-		node.totals.setFlag(getDirFlag(err, entries))
+		node.totals.setFlag(stat.flag(err, entries))
 		return
 	}
-	node.dir.Flag = getDirFlag(err, entries)
+	node.dir.Flag = stat.flag(err, entries)
 	node.dir.Mtime, node.dir.OwnUsage = mtime, ownUsage
 	node.dir.Files = make([]SimpleFile, 0, entries)
 }
