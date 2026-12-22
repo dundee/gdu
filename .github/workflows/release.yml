@@ -41,6 +41,7 @@ jobs:
           make build-all
           make man
           make clean-uncompressed-dist
+          cp install.sh dist/
           cd dist
           sha256sum * > sha256sums.txt
           gpg --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --sign --armor --detach-sign sha256sums.txt

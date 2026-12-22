@@ -85,6 +85,28 @@ jobs:
         done
         exit $failed
 
+  install-script:
+    strategy:
+      matrix:
+        platform: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
+    - name: Lint install.sh
+      if: runner.os == 'Linux'
+      run: shellcheck -s sh install.sh
+    - name: Install the latest release with install.sh
+      run: |
+        sh install.sh
+        gdu --version
+    - name: Install a pinned release into a custom directory
+      run: |
+        GDU_VERSION=v6.0.0 GDU_INSTALL_DIR="$RUNNER_TEMP/bin" sh install.sh
+        "$RUNNER_TEMP/bin/gdu" --version | grep -q 'v6.0.0'
+
   coverage:
     runs-on: ubuntu-latest
     steps:

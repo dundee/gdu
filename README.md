@@ -21,7 +21,16 @@ However HDDs work as well, but the performance gain is not so huge.
 
 Head for the [releases page](https://github.com/dundee/gdu/releases) and download the binary for your system.
 
-Using curl:
+Using the install script (Linux, macOS, BSD), which picks the right binary for your system,
+verifies its checksum and installs it to `/usr/local/bin` (using `sudo` if needed):
+
+    curl -fsSL https://github.com/dundee/gdu/releases/latest/download/install.sh | sh
+
+Set `GDU_VERSION=v6.0.0` to install a specific release or `GDU_INSTALL_DIR=~/.local/bin`
+to install somewhere else, e.g. `curl -fsSL ... | GDU_INSTALL_DIR=~/.local/bin sh`.
+You can [read the script](./install.sh) before running it.
+
+Or manually using curl:
 
     curl -L https://github.com/dundee/gdu/releases/latest/download/gdu_linux_amd64.tgz | tar xz
     chmod +x gdu_linux_amd64

@@ -197,6 +197,7 @@ clean-uncompressed-dist:
 	find dist -type f -not -name '*.tgz' -not -name '*.zip' -delete
 
 shasums:
+	cp install.sh dist/
 	cd dist; sha256sum * > sha256sums.txt
 	cd dist; gpg --sign --armor --detach-sign sha256sums.txt
 
