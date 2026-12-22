@@ -31,8 +31,8 @@ func regexPatternFragments(paths []string) ([]string, error) {
 		// pattern has to keep working as a regexp inside it, while a Windows
 		// prefix like E:\repos\git must not be read as regexp escapes
 		if !filepath.IsAbs(path) {
-			if absPath, err := filepath.Abs(path); err == nil {
-				fragments = append(fragments, "(?:"+escapePathSeparators(absPath)+")")
+			if absPattern, err := absolutePatternTwin(path); err == nil {
+				fragments = append(fragments, "(?:"+absPattern+")")
 			}
 		} else {
 			if relPath, err := filepath.Rel("/", path); err == nil {
@@ -41,6 +41,30 @@ func regexPatternFragments(paths []string) ([]string, error) {
 		}
 	}
 	return fragments, nil
+}
+
+// absolutePatternTwin returns the relative pattern joined to the working
+// directory. The part taken from the working directory is a literal path, so
+// it is quoted: a directory like `C++` or `Program Files (x86)` must neither
+// break the regexp nor change what it matches.
+func absolutePatternTwin(pattern string) (string, error) {
+	absPath, err := filepath.Abs(pattern)
+	if err != nil {
+		return "", err
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	// a pattern starting with .. leaves only an ancestor of cwd in front
+	prefix := cwd
+	for !strings.HasPrefix(absPath, prefix) && prefix != filepath.Dir(prefix) {
+		prefix = filepath.Dir(prefix)
+	}
+	if !strings.HasPrefix(absPath, prefix) {
+		return escapePathSeparators(absPath), nil
+	}
+	return regexp.QuoteMeta(prefix) + escapePathSeparators(absPath[len(prefix):]), nil
 }
 
 // escapePathSeparators doubles backslashes so that a filesystem path is a
