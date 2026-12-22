@@ -190,7 +190,8 @@ func readTarFile(ctx context.Context, tarPath string, info os.FileInfo) (*TarDir
 			ensureTarDirExists(dirMap, name, tarPath, tarDir)
 			dirMap[name].SetMtime(header.ModTime)
 
-		case tar.TypeReg, tar.TypeLink, tar.TypeSymlink:
+		// GNU tar stores a file packed with --sparse as TypeGNUSparse
+		case tar.TypeReg, tar.TypeGNUSparse, tar.TypeLink, tar.TypeSymlink:
 			dirPath := path.Dir(name)
 			if dirPath == "." {
 				dirPath = ""
