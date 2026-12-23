@@ -2,9 +2,31 @@ package analyze
 
 import (
 	"database/sql"
+	"database/sql/driver"
+	"fmt"
 	"log/slog"
 	"time"
 )
+
+// sqliteInode is an inode number as SQLite stores it. Its integers are signed,
+// so a number of 2^63 or more, which filesystems such as mergerfs make up by
+// hashing, is stored as the negative integer of the same bits.
+type sqliteInode uint64
+
+// Value implements driver.Valuer.
+func (i sqliteInode) Value() (driver.Value, error) {
+	return int64(i), nil
+}
+
+// Scan implements sql.Scanner.
+func (i *sqliteInode) Scan(src any) error {
+	value, ok := src.(int64)
+	if !ok {
+		return fmt.Errorf("inode number stored as %T", src)
+	}
+	*i = sqliteInode(value)
+	return nil
+}
 
 // GetRootItem returns the root item (item with no parent)
 func (s *SqliteStorage) GetRootItem() (*SqliteItem, error) {
@@ -23,7 +45,7 @@ func (s *SqliteStorage) GetRootItem() (*SqliteItem, error) {
 	).Scan(
 		&item.id, &parentID, &item.name, &isDirInt,
 		&item.size, &item.usage, &mtimeUnix, &item.itemCount,
-		&item.mli, &flag,
+		(*sqliteInode)(&item.mli), &flag,
 	)
 	if err != nil {
 		return nil, err
@@ -55,7 +77,7 @@ func (s *SqliteStorage) InsertItem(
 	result, err := s.execer().Exec(
 		`INSERT INTO items (parent_id, name, is_dir, size, usage, mtime, item_count, mli, flag)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		parentID, name, boolInt(isDir), size, usage, mtime.Unix(), itemCount, mli, string(flag),
+		parentID, name, boolInt(isDir), size, usage, mtime.Unix(), itemCount, sqliteInode(mli), string(flag),
 	)
 	if err != nil {
 		return 0, err
@@ -212,7 +234,7 @@ func (s *SqliteStorage) GetChildByName(parentID int64, name string) (*SqliteItem
 	).Scan(
 		&item.id, &pID, &item.name, &isDirInt,
 		&item.size, &item.usage, &mtimeUnix, &item.itemCount,
-		&item.mli, &flag,
+		(*sqliteInode)(&item.mli), &flag,
 	)
 	if err != nil {
 		return nil, err
@@ -258,7 +280,7 @@ func (s *SqliteStorage) GetChildren(parentID int64) ([]*SqliteItem, error) {
 		err := rows.Scan(
 			&item.id, &parentID, &item.name, &isDirInt,
 			&item.size, &item.usage, &mtimeUnix, &item.itemCount,
-			&item.mli, &flag,
+			(*sqliteInode)(&item.mli), &flag,
 		)
 		if err != nil {
 			return nil, err
@@ -298,7 +320,7 @@ func (s *SqliteStorage) GetItemByID(id int64) (*SqliteItem, error) {
 	).Scan(
 		&item.id, &parentID, &item.name, &isDirInt,
 		&item.size, &item.usage, &mtimeUnix, &item.itemCount,
-		&item.mli, &flag,
+		(*sqliteInode)(&item.mli), &flag,
 	)
 	if err != nil {
 		return nil, err

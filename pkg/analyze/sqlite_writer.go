@@ -50,7 +50,7 @@ func (r *sqliteRow) appendArgs(args []any) []any {
 		parentID = r.parentID
 	}
 	return append(args,
-		r.id, parentID, r.name, boolInt(r.isDir), r.size, r.usage, r.mtime.Unix(), r.itemCount, r.mli, string(r.flag),
+		r.id, parentID, r.name, boolInt(r.isDir), r.size, r.usage, r.mtime.Unix(), r.itemCount, sqliteInode(r.mli), string(r.flag),
 	)
 }
 
