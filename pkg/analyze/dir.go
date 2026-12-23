@@ -82,7 +82,7 @@ func aggregateDirEntries(
 	for _, entry := range entries {
 		if f, ok := entry.(*File); ok {
 			size, usage := f.Size, f.Usage
-			if f.Mli != 0 && !links.Add(fs.InodeKey{Dev: dev, Ino: f.Mli}, f) {
+			if f.Mli != 0 && !links.Add(fs.InodeKey{Dev: f.deviceIn(dev), Ino: f.Mli}, f) {
 				size, usage = 0, 0
 			}
 			totals.size += size

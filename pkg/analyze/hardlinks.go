@@ -43,7 +43,11 @@ func HardLinkKey(item fs.Item) (fs.InodeKey, bool) {
 	if ino == 0 {
 		return fs.InodeKey{}, false
 	}
-	return fs.InodeKey{Dev: Device(item.GetParent()), Ino: ino}, true
+	dev := Device(item.GetParent())
+	if f, ok := item.(*File); ok {
+		dev = f.deviceIn(dev)
+	}
+	return fs.InodeKey{Dev: dev, Ino: ino}, true
 }
 
 // Device returns the device the directory dir lies on, or 0 when it is not
@@ -132,6 +136,11 @@ func dirHolding(top fs.Item, path string) statsHolder {
 		var next fs.Item
 		for entry := range cur.GetFiles(fs.SortByName, fs.SortAsc) {
 			entryPath := entry.GetPath()
+			if entryPath == path {
+				// a file scanned as a root, held by the virtual top level dir
+				holder, _ := cur.(statsHolder)
+				return holder
+			}
 			if entry.IsDir() && (entryPath == dirPath || strings.HasPrefix(dirPath, entryPath+string(filepath.Separator))) {
 				next = entry
 				break

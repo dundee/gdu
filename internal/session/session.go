@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -144,12 +145,26 @@ func (s *Session) Scan(ctx context.Context, paths []string, observe Observer) an
 	if len(paths) == 0 {
 		return nil
 	}
+	return s.scan(ctx, paths, len(paths) > 1, observe)
+}
+
+// scan does what Scan tells; grouped puts paths under the virtual top level
+// dir, where a path may also be a regular file.
+func (s *Session) scan(ctx context.Context, paths []string, grouped bool, observe Observer) analyze.Node {
 	s.resetReadErrors()
 	stop := s.watch(observe, len(paths))
 	defer stop()
 
 	roots := make([]analyze.Node, 0, len(paths))
 	for i, path := range paths {
+		if grouped && (i == 0 || ctx.Err() == nil) {
+			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+				if file := s.scanFile(path, info); file != nil {
+					roots = append(roots, file)
+				}
+				continue
+			}
+		}
 		root, ok := s.walk(ctx, path, i+1)
 		if !ok {
 			break
@@ -157,8 +172,10 @@ func (s *Session) Scan(ctx context.Context, paths []string, observe Observer) an
 		roots = append(roots, root)
 	}
 
-	root := roots[0]
-	if len(paths) > 1 {
+	var root analyze.Node
+	if !grouped {
+		root = roots[0]
+	} else {
 		items := make([]fs.Item, len(roots))
 		for i, r := range roots {
 			items[i] = r
@@ -184,7 +201,7 @@ func (s *Session) Rescan(ctx context.Context, dir fs.Item, observe Observer) fs.
 		s.tree.RLock()
 		paths := analyze.ScannedRootPaths(dir)
 		s.tree.RUnlock()
-		return s.Scan(ctx, paths, observe)
+		return s.scan(ctx, paths, analyze.IsVirtualRootDir(dir), observe)
 	}
 	if _, ok := s.settings.Analyzer.(analyze.Database); ok {
 		// a database holds the analysis of whole scanned roots, so it cannot
@@ -276,6 +293,24 @@ func (s *Session) walk(ctx context.Context, path string, number int) (analyze.No
 	opts := s.settings.ScanOptions()
 	opts.OnReadError = s.addReadError
 	return analyzer.AnalyzeDir(ctx, path, opts), true
+}
+
+// scanFile returns the regular file at path, given as one of several scanned
+// roots, or nil when the filters leave it out.
+func (s *Session) scanFile(path string, info os.FileInfo) *analyze.File {
+	opts := s.settings.ScanOptions()
+	if opts.IgnoreFile != nil && opts.IgnoreFile(info.Name()) ||
+		opts.TimeFilter != nil && !opts.TimeFilter(info.ModTime()) ||
+		info.Size() < opts.MinSize {
+		return nil
+	}
+	file := analyze.CreateFileItem(path, info)
+	if opts.ExclusiveSize {
+		usage, shared := analyze.MeasureSharedUsage(path, info, file.Usage)
+		file.Usage = usage
+		file.SetSharedUsage(shared)
+	}
+	return file
 }
 
 // ReadErrors returns the directories and entries the last scan or rescan
