@@ -35,6 +35,10 @@ type fileExtra struct {
 	// sharedUsage is the bytes shared with other files, measured only with
 	// --exclusive-size; Usage then excludes them.
 	sharedUsage int64
+	// basePath is the directory of a file scanned as a root, which has no
+	// parent to take it from, and dev the device it lies on
+	basePath string
+	dev      uint64
 }
 
 // zeroTimeUnix is the Unix time of the zero time.Time.
@@ -62,6 +66,9 @@ func (f *File) SetParent(parent fs.Item) {
 
 // GetPath returns absolute Get of the file
 func (f *File) GetPath() string {
+	if f.extra != nil && f.extra.basePath != "" {
+		return filepath.Join(f.extra.basePath, f.Name)
+	}
 	return filepath.Join(f.Parent.GetPath(), f.Name)
 }
 
@@ -192,7 +199,17 @@ func (f *File) GetMultiLinkedInode() uint64 {
 	return f.Mli
 }
 
-// CreateFileItem creates a File from an os.FileInfo with correct platform-specific attributes
+// deviceIn returns the device the file lies on as an entry of a directory on
+// the device dev.
+func (f *File) deviceIn(dev uint64) uint64 {
+	if f.extra != nil && f.extra.basePath != "" {
+		return f.extra.dev
+	}
+	return dev
+}
+
+// CreateFileItem creates a File from an os.FileInfo with correct platform-specific attributes.
+// It keeps the directory of path, as a scanned root is not listed by its parent.
 func CreateFileItem(path string, info os.FileInfo) *File {
 	usage, link := fileStats(info, path)
 	file := &File{
@@ -203,6 +220,8 @@ func CreateFileItem(path string, info os.FileInfo) *File {
 		Flag:  getFlag(info),
 	}
 	file.SetMtime(info.ModTime())
+	extra := file.extraFields()
+	extra.basePath, extra.dev = filepath.Dir(path), link.dev
 	return file
 }
 
