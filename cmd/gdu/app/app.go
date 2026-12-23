@@ -79,6 +79,7 @@ type Flags struct {
 	NoUnicode          bool      `yaml:"no-unicode"`
 	NoBidi             bool      `yaml:"no-bidi"`
 	NoCross            bool      `yaml:"no-cross"`
+	IncludeSnapshots   bool      `yaml:"include-snapshots"`
 	NoHidden           bool      `yaml:"no-hidden"`
 	NoDelete           bool      `yaml:"no-delete"`
 	NoViewFile         bool      `yaml:"no-view-file"`

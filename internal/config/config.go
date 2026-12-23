@@ -48,6 +48,9 @@ type Scan struct {
 	AnnexedSize     bool
 	ExclusiveSize   bool
 	ArchiveBrowsing bool
+	// SkipSubvolumes lists the mount points of the system when nested btrfs
+	// subvolumes (snapshots) are listed instead of scanned; nil scans them
+	SkipSubvolumes []string
 }
 
 // Display says how sizes, counts and items are shown.

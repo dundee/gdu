@@ -311,6 +311,10 @@ func (f *StoredDir) UpdateStats(filteringFiles bool) *fs.HardLinks {
 // detached copy and only the totals are kept, so computing the totals of a
 // tree does not keep the whole tree in memory.
 func (f *StoredDir) updateStats(links *fs.HardLinks, filteringFiles bool) {
+	// a skipped subvolume stays a zero sized placeholder, not an empty dir
+	if f.Flag == snapshotFlag {
+		return
+	}
 	if !f.isLoaded() {
 		copied, err := f.detached()
 		if err != nil {

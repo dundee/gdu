@@ -63,7 +63,7 @@ func (s *sqliteSink) openDir(parent *sqliteDir, path string, root bool) (*sqlite
 
 func (*sqliteSink) readDir(dir *sqliteDir, stat dirStat, err error, entries int) {
 	dir.totals = newRunningTotals(stat.mtime, stat.ownUsage)
-	dir.totals.setFlag(getDirFlag(err, entries))
+	dir.totals.setFlag(stat.flag(err, entries))
 }
 
 func (s *sqliteSink) resolveOptions(*sqliteDir) resolveOptions {
