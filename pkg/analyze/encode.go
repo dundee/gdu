@@ -43,6 +43,7 @@ func (f *Dir) EncodeJSON(writer io.Writer, topLevel bool, attributes fs.JSONAttr
 	if f.Flag == '!' {
 		buff = append(buff, `,"read_error":true`...)
 	}
+	buff = appendArchiveType(buff, f.Flag)
 
 	buff = append(buff, '}')
 	if f.Files.Len() > 0 {
@@ -147,10 +148,25 @@ func appendDirSizes(buff []byte, attributes fs.JSONAttributes, ownUsage, size, u
 	return buff
 }
 
-// The keys of the totals of a directory in an export, see appendDirSizes.
+// appendArchiveType marks a browsed archive, and a directory in one, by its
+// flag. An archive counts as the file it is, not as the sum of its entries, so
+// gdu reads its totals back instead of adding them up.
+func appendArchiveType(buff []byte, flag rune) []byte {
+	switch flag {
+	case 'Z':
+		return append(buff, `,"`+archiveKey+`":"zip"`...)
+	case 'T':
+		return append(buff, `,"`+archiveKey+`":"tar"`...)
+	}
+	return buff
+}
+
+// The keys of the totals of a directory in an export, see appendDirSizes, and
+// of its archive type, see appendArchiveType.
 const (
 	totalSizeKey  = "gdu_asize"
 	totalUsageKey = "gdu_dsize"
+	archiveKey    = "gdu_archive"
 )
 
 func addString(buff *[]byte, val string) error {
