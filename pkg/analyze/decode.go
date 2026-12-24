@@ -148,7 +148,7 @@ func decodeDir(items []any, parent *Dir, byGdu bool) (dir *Dir, err error) {
 	if stats.ownUsageInTotal {
 		dir.OwnUsage = exportedOwnUsage(dir)
 	}
-	preserveTruncatedStats(dir, stats.hasSize, stats.hasUsage, stats.hasItemCount)
+	preserveExportedStats(dir, stats)
 
 	return dir, nil
 }
@@ -168,6 +168,8 @@ func exportedOwnUsage(dir *Dir) int64 {
 // exportedStats tells which totals the export of a directory holds.
 type exportedStats struct {
 	hasSize, hasUsage, hasItemCount bool
+	// archive tells that the directory is, or lies in, a browsed archive
+	archive bool
 	// ownUsageInTotal tells that the own usage of the directory is folded
 	// into its total usage, as older gdu versions wrote it
 	ownUsageInTotal bool
@@ -192,6 +194,12 @@ func parseDirectoryMetadata(item any, top, byGdu bool) (dir *Dir, stats exported
 	}
 	if readError, ok := dirMap["read_error"].(bool); ok && readError {
 		dir.Flag = '!'
+	}
+	switch dirMap[archiveKey] {
+	case "zip":
+		dir.Flag, stats.archive = 'Z', true
+	case "tar":
+		dir.Flag, stats.archive = 'T', true
 	}
 	asize, hasAsize := jsonFloat(dirMap["asize"])
 	dsize, hasDsize := jsonFloat(dirMap["dsize"])
@@ -264,15 +272,17 @@ func jsonUint(v any) (uint64, bool) {
 	return uint64(f), true
 }
 
-func preserveTruncatedStats(dir *Dir, hasSize, hasUsage, hasItemCount bool) {
-	if !hasSize || !hasUsage || !hasItemCount || len(dir.Files) != 0 {
+// preserveExportedStats keeps the exported totals of a directory whose entries
+// do not add up to them: a browsed archive, or one exported without them.
+func preserveExportedStats(dir *Dir, stats exportedStats) {
+	if !stats.hasSize || !stats.hasUsage || !stats.hasItemCount {
 		return
 	}
 	// A leaf directory whose imported stats match the empty-dir placeholder
 	// carries nothing worth pinning: recomputation reproduces the same values.
 	// Only genuinely-empty leaves reach this point with placeholder stats;
 	// depth-truncated directories that held content export with items >= 2.
-	if dir.HasEmptyDirPlaceholderStats() {
+	if !stats.archive && (len(dir.Files) != 0 || dir.HasEmptyDirPlaceholderStats()) {
 		return
 	}
 	dir.SetStatsFromJSON()

@@ -105,6 +105,44 @@ func TestExportReadsBackWithItsTotals(t *testing.T) {
 	}
 }
 
+// An export of a scan that browsed archives reads back with the totals of the
+// scan: an archive counts as the file it is, not as what it holds.
+func TestExportReadsBackBrowsedArchivesWithTheirTotals(t *testing.T) {
+	root := makeArchiveTree(t)
+
+	for name, a := range exportingAnalyzers(t) {
+		t.Run(name, func(t *testing.T) {
+			scanned := scanArchives(t, a, root, true).(Node)
+
+			// the second round is an export of an imported export
+			tree := scanned
+			for range 2 {
+				var out bytes.Buffer
+				out.WriteString(`[1,2,{"progname":"gdu"},`)
+				require.NoError(t, tree.EncodeJSON(&out, true, nil))
+				out.WriteString("]")
+
+				read, err := ReadAnalysis(&out)
+				require.NoError(t, err)
+				read.UpdateStats(false)
+				tree = read
+
+				assert.Equal(t, scanned.GetSize(), tree.GetSize())
+				assert.Equal(t, scanned.GetUsage(), tree.GetUsage())
+				for _, archiveName := range []string{"data.tar.gz", "data.zip"} {
+					want := childNamed(t, childNamed(t, scanned, "sub"), archiveName)
+					got := childNamed(t, childNamed(t, tree, "sub"), archiveName)
+					assert.Equal(t, want.GetSize(), got.GetSize(), archiveName)
+					assert.Equal(t, want.GetUsage(), got.GetUsage(), archiveName)
+					assert.Equal(t, want.GetItemCount(), got.GetItemCount(), archiveName)
+					assert.Equal(t, want.GetFlag(), got.GetFlag(), archiveName)
+					assert.Equal(t, int64(2<<20+1000), childNamed(t, got, "inner").GetSize(), archiveName)
+				}
+			}
+		})
+	}
+}
+
 // A depth-limited export keeps the totals of the directories it cut.
 func TestTruncatedExportKeepsItsTotals(t *testing.T) {
 	input := `[1,2,{"progname":"gdu"},

@@ -184,6 +184,7 @@ func (i *SqliteItem) encodeDirJSON(writer io.Writer, topLevel bool, attributes f
 	if i.flag == '!' {
 		buff = append(buff, `,"read_error":true`...)
 	}
+	buff = appendArchiveType(buff, i.flag)
 
 	buff = append(buff, '}')
 
