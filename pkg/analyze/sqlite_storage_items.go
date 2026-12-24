@@ -44,6 +44,7 @@ func (s *SqliteStorage) GetRootItem() (*SqliteItem, error) {
 // and on the database otherwise.
 type execer interface {
 	Exec(query string, args ...any) (sql.Result, error)
+	Prepare(query string) (*sql.Stmt, error)
 }
 
 // InsertItem inserts a file/directory item into the database
@@ -112,6 +113,24 @@ func (s *SqliteStorage) insertRows(rows []sqliteRow) error {
 			return err
 		}
 		rows = rows[n:]
+	}
+	return nil
+}
+
+// addSizes adds the deltas, keyed by item id, to the sizes of the items, in
+// the bulk insert transaction when one is open.
+func (s *SqliteStorage) addSizes(deltas map[int64]linkDelta) error {
+	s.m.Lock()
+	defer s.m.Unlock()
+	stmt, err := s.execer().Prepare(`UPDATE items SET size = size + ?, usage = usage + ? WHERE id = ?`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for id, delta := range deltas {
+		if _, err := stmt.Exec(delta.size, delta.usage, id); err != nil {
+			return err
+		}
 	}
 	return nil
 }

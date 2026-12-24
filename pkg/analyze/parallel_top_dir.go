@@ -26,7 +26,10 @@ func CreateTopDirAnalyzer() *TopDirAnalyzer {
 // AnalyzeDir analyzes given path
 func (a *TopDirAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Options) Node {
 	s := a.begin(ctx, opts)
-	return walkTree[*topDirNode](&a.BaseAnalyzer, s, &topDirSink{scan: s}, path, true).dir
+	sink := &topDirSink{scan: s, links: map[inodeKey]topDirLink{}}
+	root := walkTree[*topDirNode](&a.BaseAnalyzer, s, sink, path, true).dir
+	sink.countLinks(root)
+	return root
 }
 
 // topDirNode is a directory of a top-dir scan: the scanned root, listing its
@@ -36,6 +39,22 @@ type topDirNode struct {
 	dir    *SimpleDir
 	totals *runningTotals
 	name   string
+	// top is the name of the entry of the root which holds the directory,
+	// or is it
+	top string
+	// links are the hard-linked files of the directory, unless it is the root
+	links []topDirLink
+}
+
+// topDirLink is a hard-linked file met below the scanned root.
+type topDirLink struct {
+	key inodeKey
+	// top is the first, by name, of the entries of the root holding a link,
+	// where an in-memory scan counts the file
+	top string
+	// size and usage are what the file adds to top: zero, unless one of the
+	// links below the root claimed the file
+	size, usage int64
 }
 
 // topDirSink lists the entries of the scanned root, with the totals of each
@@ -43,13 +62,22 @@ type topDirNode struct {
 type topDirSink struct {
 	scan *scan
 	// mu guards the entries of the root, to which its subdirectories are
-	// added by the goroutines walking them
+	// added by the goroutines walking them, and links
 	mu sync.Mutex
+	// links are the hard-linked files met below the root. Which of its links
+	// the walk meets first is a matter of timing, so countLinks adds each
+	// file to the totals once the walk is done.
+	links map[inodeKey]topDirLink
 }
 
-func (s *topDirSink) openDir(_ *topDirNode, path string, root bool) (*topDirNode, bool) {
+func (s *topDirSink) openDir(parent *topDirNode, path string, root bool) (*topDirNode, bool) {
 	if !root {
-		return &topDirNode{name: filepath.Base(path)}, true
+		name := filepath.Base(path)
+		top := parent.top
+		if parent.dir != nil {
+			top = name
+		}
+		return &topDirNode{name: name, top: top}, true
 	}
 	return &topDirNode{dir: &SimpleDir{
 		SimpleFile: SimpleFile{Name: filepath.Base(path), IsDir: true, ItemCount: 1},
@@ -84,8 +112,14 @@ func (s *topDirSink) addFile(node *topDirNode, entry *fileEntry) int64 {
 		if entry.duplicate {
 			usage, size = 0, 0
 		}
+		counted := usage
+		if entry.link != (inodeKey{}) {
+			// added to the totals by countLinks
+			node.links = append(node.links, topDirLink{key: entry.link, top: node.top, size: size, usage: usage})
+			size, usage = 0, 0
+		}
 		node.totals.addEntry(1, size, usage, entry.mtime, entry.flag, false)
-		return usage
+		return counted
 	}
 
 	file := SimpleFile{
@@ -119,7 +153,39 @@ func (s *topDirSink) fileError(node *topDirNode) {
 	s.mu.Unlock()
 }
 
-func (s *topDirSink) entriesDone(*topDirNode) {}
+func (s *topDirSink) entriesDone(node *topDirNode) {
+	if len(node.links) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, link := range node.links {
+		if seen, ok := s.links[link.key]; ok {
+			link.top = min(link.top, seen.top)
+			link.size += seen.size
+			link.usage += seen.usage
+		}
+		s.links[link.key] = link
+	}
+	node.links = nil
+}
+
+// countLinks adds each hard-linked file met below the root to the entry of the
+// root holding the first of its links.
+func (s *topDirSink) countLinks(root *SimpleDir) {
+	dirs := make(map[string]*SimpleFile, len(root.Files))
+	for i := range root.Files {
+		if root.Files[i].IsDir {
+			dirs[root.Files[i].Name] = &root.Files[i]
+		}
+	}
+	for _, link := range s.links {
+		if dir := dirs[link.top]; dir != nil {
+			dir.Size += link.size
+			dir.Usage += link.usage
+		}
+	}
+}
 
 func (s *topDirSink) closeDir(*topDirNode) {}
 
