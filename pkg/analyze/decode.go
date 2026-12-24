@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -110,17 +111,17 @@ func decodeDir(items []any, parent *Dir, byGdu bool) (dir *Dir, err error) {
 			}
 			file.Name = name
 
-			if asize, ok := jsonFloat(item["asize"]); ok {
-				file.Size = int64(asize)
+			if asize, ok := jsonInt(item["asize"]); ok {
+				file.Size = asize
 			}
-			if dsize, ok := jsonFloat(item["dsize"]); ok {
-				file.Usage = int64(dsize)
+			if dsize, ok := jsonInt(item["dsize"]); ok {
+				file.Usage = dsize
 			}
-			if shsize, ok := jsonFloat(item["shsize"]); ok {
-				file.SetSharedUsage(int64(shsize))
+			if shsize, ok := jsonInt(item["shsize"]); ok {
+				file.SetSharedUsage(shsize)
 			}
-			if mtime, ok := jsonFloat(item["mtime"]); ok {
-				file.SetMtime(time.Unix(int64(mtime), 0))
+			if mtime, ok := jsonInt(item["mtime"]); ok {
+				file.SetMtime(time.Unix(mtime, 0))
 			}
 			if notreg, ok := item["notreg"].(bool); ok && notreg {
 				file.Flag = '@'
@@ -187,34 +188,34 @@ func parseDirectoryMetadata(item any, top, byGdu bool) (dir *Dir, stats exported
 	}
 
 	dir = &Dir{File: &File{Flag: ' '}}
-	if mtime, ok := jsonFloat(dirMap["mtime"]); ok {
-		dir.SetMtime(time.Unix(int64(mtime), 0))
+	if mtime, ok := jsonInt(dirMap["mtime"]); ok {
+		dir.SetMtime(time.Unix(mtime, 0))
 	}
 	if readError, ok := dirMap["read_error"].(bool); ok && readError {
 		dir.Flag = '!'
 	}
-	asize, hasAsize := jsonFloat(dirMap["asize"])
-	dsize, hasDsize := jsonFloat(dirMap["dsize"])
-	totalSize, hasTotalSize := jsonFloat(dirMap[totalSizeKey])
-	totalUsage, hasTotalUsage := jsonFloat(dirMap[totalUsageKey])
+	asize, hasAsize := jsonInt(dirMap["asize"])
+	dsize, hasDsize := jsonInt(dirMap["dsize"])
+	totalSize, hasTotalSize := jsonInt(dirMap[totalSizeKey])
+	totalUsage, hasTotalUsage := jsonInt(dirMap[totalUsageKey])
 	if byGdu && !hasTotalSize && !hasTotalUsage {
 		// an older gdu wrote the totals as asize and dsize
 		totalSize, hasTotalSize = asize, hasAsize
 		totalUsage, hasTotalUsage = dsize, hasDsize
 		stats.ownUsageInTotal = hasDsize
 	} else {
-		dir.OwnUsage = int64(dsize)
+		dir.OwnUsage = dsize
 	}
 	if hasTotalSize {
-		dir.Size = int64(totalSize)
+		dir.Size = totalSize
 		stats.hasSize = true
 	}
 	if hasTotalUsage {
-		dir.Usage = int64(totalUsage)
+		dir.Usage = totalUsage
 		stats.hasUsage = true
 	}
-	if itemCount, ok := jsonFloat(dirMap["items"]); ok {
-		dir.ItemCount = int64(itemCount)
+	if itemCount, ok := jsonInt(dirMap["items"]); ok {
+		dir.ItemCount = itemCount
 		stats.hasItemCount = true
 	}
 
@@ -237,14 +238,27 @@ func parseDirectoryMetadata(item any, top, byGdu bool) (dir *Dir, stats exported
 	return dir, stats, nil
 }
 
-// jsonFloat returns v as a float64 when it is a JSON number.
-func jsonFloat(v any) (float64, bool) {
+// jsonInt returns v as an int64 when it is a JSON number. Integers are read
+// exactly; other numbers (1e3, 1.0) go through float64, clamped to int64.
+func jsonInt(v any) (int64, bool) {
 	n, ok := v.(json.Number)
 	if !ok {
 		return 0, false
 	}
+	if i, err := strconv.ParseInt(n.String(), 10, 64); err == nil {
+		return i, true
+	}
 	f, err := n.Float64()
-	return f, err == nil
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0, false
+	}
+	if f >= float64(math.MaxInt64) {
+		return math.MaxInt64, true
+	}
+	if f <= float64(math.MinInt64) {
+		return math.MinInt64, true
+	}
+	return int64(f), true
 }
 
 // jsonUint returns v as a uint64 when it is a JSON number. Integers are read
