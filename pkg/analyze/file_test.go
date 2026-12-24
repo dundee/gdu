@@ -164,7 +164,7 @@ func TestUpdateStats(t *testing.T) {
 	dir.UpdateStats(false)
 
 	assert.Equal(t, int64(5), dir.Size)
-	assert.Equal(t, 42, dir.GetMtime().Minute())
+	assert.Equal(t, 42, dir.GetMtime().UTC().Minute())
 }
 
 func TestUpdateStatsWithFileFiltering(t *testing.T) {
@@ -212,7 +212,7 @@ func TestUpdateStatsWithFileFiltering(t *testing.T) {
 	assert.Equal(t, int64(1024+5), dir.Size)
 	assert.Equal(t, int64(4), dir.ItemCount)
 	assert.Equal(t, int64(1024+2048), dir.Usage)
-	assert.Equal(t, 43, dir.GetMtime().Minute())
+	assert.Equal(t, 43, dir.GetMtime().UTC().Minute())
 }
 
 func TestDirOwnUsageIsCounted(t *testing.T) {

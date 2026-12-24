@@ -181,9 +181,9 @@ func TestSortByMtime(t *testing.T) {
 
 	sort.Sort(sort.Reverse(fs.ByMtime(files)))
 
-	assert.Equal(t, 42, files[0].GetMtime().Minute())
-	assert.Equal(t, 41, files[1].GetMtime().Minute())
-	assert.Equal(t, 40, files[2].GetMtime().Minute())
+	assert.Equal(t, 42, files[0].GetMtime().UTC().Minute())
+	assert.Equal(t, 41, files[1].GetMtime().UTC().Minute())
+	assert.Equal(t, 40, files[2].GetMtime().UTC().Minute())
 }
 
 // TestSortByItemCountMatchesDisplayedCount guards the invariant that ordering
