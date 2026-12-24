@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"slices"
 	"testing"
 	"testing/iotest"
@@ -392,4 +393,39 @@ func TestReadAnalysisReturnsReadErrorAfterTopLevelValue(t *testing.T) {
 
 	_, err := ReadAnalysis(input)
 	assert.ErrorIs(t, err, readErr)
+}
+
+func TestReadAnalysisKeepsLargeSizesExact(t *testing.T) {
+	const aboveFloat53 = int64(1<<53 + 1) // 9007199254740993, rounds to 9007199254740992 in float64
+	input := bytes.NewBufferString(fmt.Sprintf(`
+		[1,2,{"progname":"gdu"},[
+		{"name":"/example","dsize":4096,"gdu_asize":%d,"gdu_dsize":%d,"items":%d},
+		{"name":"exact","asize":%d,"dsize":%d,"shsize":%d},
+		{"name":"maxint64","asize":%d,"dsize":4096},
+		{"name":"sci","asize":1e3,"dsize":2.0},
+		{"name":"overflow","asize":1e30,"dsize":4096}
+		]]
+	`, math.MaxInt64, aboveFloat53, aboveFloat53, aboveFloat53, aboveFloat53, aboveFloat53, math.MaxInt64))
+
+	dir, err := ReadAnalysis(input)
+	require.NoError(t, err)
+	assert.Equal(t, int64(math.MaxInt64), dir.GetSize())
+	assert.Equal(t, aboveFloat53, dir.GetUsage())
+	assert.Equal(t, aboveFloat53, dir.GetItemCount())
+
+	require.Len(t, dir.Files, 4)
+	exact := dir.Files[0].(*File)
+	assert.Equal(t, aboveFloat53, exact.GetSize())
+	assert.Equal(t, aboveFloat53, exact.GetUsage())
+	assert.Equal(t, aboveFloat53, exact.GetSharedUsage())
+
+	maxFile := dir.Files[1].(*File)
+	assert.Equal(t, int64(math.MaxInt64), maxFile.GetSize())
+
+	sciFile := dir.Files[2].(*File)
+	assert.Equal(t, int64(1000), sciFile.GetSize())
+	assert.Equal(t, int64(2), sciFile.GetUsage())
+
+	overflowFile := dir.Files[3].(*File)
+	assert.Equal(t, int64(math.MaxInt64), overflowFile.GetSize())
 }
