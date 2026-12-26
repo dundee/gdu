@@ -64,6 +64,18 @@ func TestShouldFileBeIgnoredByType(t *testing.T) {
 			filename:        "test.yaml",
 			expectedIgnored: true,
 		},
+		{
+			name:            "ignore with space after comma",
+			ignoreTypes:     []string{"json", " yaml"},
+			filename:        "test.yaml",
+			expectedIgnored: true,
+		},
+		{
+			name:            "ignore with space before dot",
+			ignoreTypes:     []string{"json", " .yaml "},
+			filename:        "test.yaml",
+			expectedIgnored: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -118,6 +130,18 @@ func TestShouldFileBeIncludedByType(t *testing.T) {
 			includeTypes:     []string{"yaml", "json"},
 			filename:         "test.txt",
 			expectedIncluded: false,
+		},
+		{
+			name:             "include with space after comma",
+			includeTypes:     []string{"json", " yaml"},
+			filename:         "test.yaml",
+			expectedIncluded: true,
+		},
+		{
+			name:             "include with space before dot",
+			includeTypes:     []string{"json", " .yaml "},
+			filename:         "test.yaml",
+			expectedIncluded: true,
 		},
 
 		{

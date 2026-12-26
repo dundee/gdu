@@ -225,7 +225,8 @@ func fileExtension(name string) (ext string, ok bool) {
 func normalizeTypeSet(types []string) map[string]struct{} {
 	set := make(map[string]struct{}, len(types))
 	for _, t := range types {
-		set[strings.TrimPrefix(strings.ToLower(t), ".")] = struct{}{}
+		t = strings.TrimSpace(strings.ToLower(t))
+		set[strings.TrimPrefix(t, ".")] = struct{}{}
 	}
 	return set
 }
