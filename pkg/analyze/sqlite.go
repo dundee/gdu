@@ -80,13 +80,19 @@ func (a *SqliteAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Optio
 	}
 
 	writer := startSqliteWriter(a.storage, &a.failed)
-	root := walkTree[*sqliteDir](&a.BaseAnalyzer, s, &sqliteSink{a: a, scan: s, writer: writer}, path, true)
+	sink := &sqliteSink{a: a, scan: s, writer: writer, links: map[inodeKey]sqliteLink{}}
+	root := walkTree[*sqliteDir](&a.BaseAnalyzer, s, sink, path, true)
 	if root != nil {
 		// a directory is stored when it is added to its parent, and the
 		// scanned root has none
 		writer.write([]sqliteRow{root.row()})
 	}
 	writer.close()
+
+	if err := sink.countLinks(); err != nil {
+		slog.Warn("counting hard links", "err", err)
+		a.failed.Store(true)
+	}
 
 	// Commit bulk insert transaction
 	if err := a.storage.EndBulkInsert(); err != nil {
