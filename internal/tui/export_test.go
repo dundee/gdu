@@ -211,14 +211,17 @@ func TestExportAnalysisWithoutRights(t *testing.T) {
 		},
 	}
 
-	_, err := os.Create("export.json")
+	dir := t.TempDir()
+	exportPath := filepath.Join(dir, "export.json")
+
+	_, err := os.Create(exportPath)
 	assert.NoError(t, err)
-	err = os.Chmod("export.json", 0)
+	err = os.Chmod(exportPath, 0)
+	assert.NoError(t, err)
+	err = os.Chmod(dir, 0o555)
 	assert.NoError(t, err)
 	defer func() {
-		err = os.Chmod("export.json", 0o755)
-		assert.Nil(t, err)
-		err = os.Remove("export.json")
+		err = os.Chmod(dir, 0o755)
 		assert.NoError(t, err)
 	}()
 
@@ -228,6 +231,7 @@ func TestExportAnalysisWithoutRights(t *testing.T) {
 	app := testapp.CreateMockedApp(true)
 	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{Display: config.Display{ApparentSize: true}})
 	ui.done = make(chan struct{})
+	ui.exportName = exportPath
 	ui.Analyzer = &testanalyze.MockedAnalyzer{}
 	ui.currentDir = currentDir
 	ui.session.SetRoot(parentDir)
