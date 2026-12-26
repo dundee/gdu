@@ -98,6 +98,16 @@ func ReplaceEntry(dir, old, entry fs.Item) error {
 	return nil
 }
 
+// EmptyEntry replaces file, an entry of dir, by an empty one, as when the file
+// was truncated on the disk. Its other hard links in the tree lead to the same
+// content, so they become empty with it.
+func EmptyEntry(dir, file fs.Item) error {
+	if holder, ok := dir.(statsHolder); ok {
+		emptyOtherLinks(holder, file)
+	}
+	return ReplaceEntry(dir, file, &File{Name: file.GetName(), Flag: file.GetFlag()})
+}
+
 // replaceEntry puts entry where old was and counts it instead of old.
 func replaceEntry(dir statsHolder, files *fs.Files, old, entry fs.Item) {
 	if i, ok := files.IndexOf(old); ok {
