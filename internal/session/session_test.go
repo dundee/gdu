@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/dundee/gdu/v6/internal/common"
+	"github.com/dundee/gdu/v6/internal/config"
 	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/analyze/sqlite"
 	"github.com/dundee/gdu/v6/pkg/fs"
@@ -155,6 +156,43 @@ func TestScanSeveralPathsGroupsThemUnderVirtualRoot(t *testing.T) {
 	assert.True(t, analyze.IsVirtualRootDir(root))
 	assert.ElementsMatch(t, []string{first, second}, s.RootPaths())
 	assert.Equal(t, int64(12), fs.DisplayedItemCount(root))
+}
+
+func TestScanSeveralPathsTakesFiles(t *testing.T) {
+	dir := makeTree(t, "dir")
+	file := filepath.Join(t.TempDir(), "file")
+	writeFile(t, file, "content")
+	s := newSession(analyze.CreateAnalyzer())
+
+	root := s.Scan(t.Context(), []string{file, dir}, nil)
+
+	scanned := child(t, root, "file")
+	assert.False(t, scanned.IsDir())
+	assert.Equal(t, ' ', scanned.GetFlag())
+	assert.Equal(t, file, scanned.GetPath())
+	assert.Equal(t, int64(len("content")), scanned.GetSize())
+	assert.Equal(t, child(t, root, "dir").GetSize()+scanned.GetSize(), root.GetSize())
+	assert.Empty(t, s.ReadErrors())
+	assert.ElementsMatch(t, []string{file, dir}, s.RootPaths())
+}
+
+// A rescan is given only the roots the filters left in, which may be a single
+// file.
+func TestRescanOfFilesKeepsTheVirtualRoot(t *testing.T) {
+	dir := t.TempDir()
+	small, big := filepath.Join(dir, "small"), filepath.Join(dir, "big")
+	writeFile(t, small, "s")
+	writeFile(t, big, "content")
+	s := New(common.NewUI(analyze.CreateAnalyzer(), &config.Settings{Scan: config.Scan{MinSize: 5}}))
+
+	root := s.Scan(t.Context(), []string{small, big}, nil)
+	assert.Equal(t, []string{big}, s.RootPaths())
+
+	rescanned := s.Rescan(t.Context(), root, nil)
+
+	assert.True(t, analyze.IsVirtualRootDir(rescanned))
+	assert.Equal(t, []string{big}, s.RootPaths())
+	assert.Empty(t, s.ReadErrors())
 }
 
 func TestScanTellsObserverTheProgress(t *testing.T) {

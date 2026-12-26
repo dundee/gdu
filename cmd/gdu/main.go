@@ -49,7 +49,8 @@ Gdu is intended primarily for SSD disks where it can fully utilize parallel proc
 However HDDs work as well, but the performance gain is not so huge.
 
 More than one directory can be given, in which case they are scanned separately
-and presented together under a virtual top level directory.
+and presented together under a virtual top level directory. Regular files can be
+given next to them.
 `,
 	Args:         cobra.ArbitraryArgs,
 	SilenceUsage: true,

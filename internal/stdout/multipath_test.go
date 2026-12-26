@@ -66,6 +66,21 @@ func TestAnalyzePathsLabelsRootsWithTheirPath(t *testing.T) {
 	assert.NotContains(t, output.String(), string(filepath.Separator)+first)
 }
 
+func TestAnalyzePathsListsFiles(t *testing.T) {
+	dir, _ := createMultiTestDirs(t)
+	file := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(file, []byte("hello"), 0o600))
+	output, errOutput := &bytes.Buffer{}, &bytes.Buffer{}
+
+	s := &config.Settings{Display: config.Display{ApparentSize: true}}
+	ui := CreateStdoutUI(output, errOutput, analyze.CreateTopDirAnalyzer(), s)
+	require.NoError(t, ui.AnalyzePaths([]string{dir, file}))
+
+	assert.Contains(t, output.String(), "        5 B "+file+"\n")
+	assert.NotContains(t, output.String(), "!")
+	assert.Empty(t, errOutput.String())
+}
+
 func TestAnalyzePathsSummarizeReportsCombinedTotal(t *testing.T) {
 	first, second := createMultiTestDirs(t)
 	output := &bytes.Buffer{}

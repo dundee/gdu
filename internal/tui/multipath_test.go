@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dundee/gdu/v6/internal/config"
@@ -99,6 +100,31 @@ func TestRootsAreLabelledWithTheirAbsolutePath(t *testing.T) {
 	assert.Contains(t, rows, second)
 	// the path is not given a second leading separator by the directory marker
 	assert.NotContains(t, rows, string(filepath.Separator)+first)
+}
+
+// A file given among the roots is not styled as a directory.
+func TestFileRootIsNotStyledAsDir(t *testing.T) {
+	first, _ := createMultiTestDirs(t)
+	file := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(file, []byte("hello"), 0o600))
+
+	ui := analyzeMultiplePaths(t, []string{first, file})
+
+	ui.resultRow.DirectoryColor = "blue"
+	ui.showDir()
+	dirStyle := "[blue::b]"
+	rows := map[string]string{}
+	for i := range ui.table.GetRowCount() {
+		text := ui.table.GetCell(i, 0).Text
+		if strings.Contains(text, file) {
+			rows["file"] = text
+		} else {
+			rows["dir"] = text
+		}
+	}
+	assert.Contains(t, rows["dir"], dirStyle)
+	assert.Contains(t, rows["file"], file)
+	assert.NotContains(t, rows["file"], dirStyle)
 }
 
 func TestRootsKeepBaseNamesBelowTheVirtualDir(t *testing.T) {

@@ -189,8 +189,12 @@ func (ui *UI) formatFileRow(item fs.Item, maxima rowMaxima, marked, ignored bool
 
 	// Scanned roots are labelled with their absolute path, which already reads
 	// as a path and must not be given another leading separator.
+	// A file given among them is styled as a file.
 	if ui.atVirtualRoot() {
-		return row + ui.dirRowStyle(marked, ignored) + ui.displayPath(item.GetPath())
+		if item.IsDir() {
+			row += ui.dirRowStyle(marked, ignored)
+		}
+		return row + ui.displayPath(item.GetPath())
 	}
 
 	if item.IsDir() {

@@ -205,6 +205,8 @@ The directories are scanned one after another and presented together under a vir
 
 The virtual top level directory itself has no counterpart on disk, so operations that need a real path are unavailable while it is shown: `--change-cwd`, spawning a shell, browsing to the parent directory (`--browse-parent-dirs`) and exporting to JSON. Rescanning it rescans every directory below it.
 
+Regular files can be given next to the directories, as in `gdu *`, and are listed in the same way.
+
 Directories that are nested in one another are rejected, since scanning both would count the nested part twice. Exporting (`-o`) and database storage (`--db`) accept a single directory only.
 
 ## Modes

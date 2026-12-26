@@ -67,3 +67,23 @@ func TestRescanKeepsHardLinkOnTheDirectoryThatHadIt(t *testing.T) {
 	assert.Equal(t, otherUsage, child(t, s.Root(), otherName).GetUsage())
 	assert.Equal(t, total, s.Root().GetUsage())
 }
+
+// A file given as a root lies on a device of its own, not on that of the
+// virtual top level dir, so its other links are found in the other roots.
+func TestHardLinkedFileGivenAsRootIsCountedOnce(t *testing.T) {
+	dir := makeTree(t, "dir")
+	link := filepath.Join(t.TempDir(), "link")
+	require.NoError(t, os.Link(filepath.Join(dir, "file"), link))
+	s := newSession(analyze.CreateAnalyzer())
+	alone := s.Scan(t.Context(), []string{dir}, nil).GetUsage()
+
+	root := s.Scan(t.Context(), []string{dir, link}, nil)
+
+	assert.Equal(t, alone, root.GetUsage())
+	assert.Len(t, s.HardLinks(child(t, root, "link")), 2)
+
+	// the link left is counted once the counted one is gone
+	scanned := child(t, root, "dir")
+	require.NoError(t, analyze.RemoveEntry(scanned, child(t, scanned, "file")))
+	assert.Equal(t, alone, root.GetUsage())
+}
