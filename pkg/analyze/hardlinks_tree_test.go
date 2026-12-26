@@ -86,6 +86,28 @@ func TestRemovingDirectoryWithCountedHardLink(t *testing.T) {
 	assert.Equal(t, int64(5), top.GetItemCount())
 }
 
+// Emptying a file through one of its links empties the others with it, whether
+// the link picked is the one counted or not. The file on the other device keeps
+// its size.
+func TestEmptyEntryEmptiesEveryHardLink(t *testing.T) {
+	for _, picked := range []struct{ dir, file string }{{"a", "f"}, {"b", "g"}} {
+		top := devicesTree()
+		top.UpdateStats(false)
+		dir := entryNamed(t, top, picked.dir).(*Dir)
+
+		require.NoError(t, EmptyEntry(dir, entryNamed(t, dir, picked.file)))
+
+		a, b := entryNamed(t, top, "a").(*Dir), entryNamed(t, top, "b").(*Dir)
+		for _, item := range []fs.Item{a, entryNamed(t, a, "f"), b, entryNamed(t, b, "g")} {
+			assert.Zero(t, item.GetSize(), "%s after emptying %s", item.GetPath(), picked.file)
+			assert.Zero(t, item.GetUsage(), "%s after emptying %s", item.GetPath(), picked.file)
+		}
+		assert.Equal(t, int64(100), top.GetSize(), "h alone")
+		assert.Equal(t, int64(4096), top.GetUsage(), "h alone")
+		assert.Equal(t, int64(7), top.GetItemCount())
+	}
+}
+
 // The device of a directory on another filesystem than its parent's is
 // exported, so an imported analysis tells hard links on the two apart.
 func TestDevicesSurviveExport(t *testing.T) {

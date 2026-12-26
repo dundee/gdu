@@ -402,15 +402,7 @@ func (d *Deleter) emptyFile(dir, item fs.Item) error {
 		return err
 	}
 
-	return d.change(func() error { return replaceWithEmptyFile(dir, item) })
-}
-
-// replaceWithEmptyFile updates the tree after file was truncated to 0 bytes.
-func replaceWithEmptyFile(dir, file fs.Item) error {
-	return analyze.ReplaceEntry(dir, file, &analyze.File{
-		Name: file.GetName(),
-		Flag: file.GetFlag(),
-	})
+	return d.change(func() error { return analyze.EmptyEntry(dir, item) })
 }
 
 // sameFile reports whether a and b describe the same file. Windows can only
