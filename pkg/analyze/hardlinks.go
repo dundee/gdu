@@ -88,6 +88,47 @@ func removeFromTotals(dir statsHolder, item fs.Item) {
 	}
 }
 
+// emptyOtherLinks makes the links to file, an entry of dir, other than file
+// itself empty, and takes the one counted in the totals, if it is among them,
+// out of the totals. They stay in the tree and in the index.
+func emptyOtherLinks(dir statsHolder, file fs.Item) {
+	key, ok := HardLinkKey(file)
+	if !ok {
+		return
+	}
+	top, path := treeTop(dir), file.GetPath()
+	for i, link := range treeHardLinks(dir).Links(key) {
+		linkPath := link.GetPath()
+		if linkPath == path {
+			continue
+		}
+		var size, usage int64
+		if i == 0 {
+			size, usage = link.GetSize(), link.GetUsage()
+		}
+		// the index may hold a copy of the entry of a stored tree
+		emptyFile(link)
+		parent := dirHolding(top, linkPath)
+		if parent == nil {
+			continue
+		}
+		for entry := range parent.GetFiles(fs.SortByName, fs.SortAsc) {
+			if !entry.IsDir() && entry.GetName() == link.GetName() {
+				emptyFile(entry)
+			}
+		}
+		adjustChain(parent, 0, -size, -usage)
+	}
+}
+
+// emptyFile sets the sizes of item, a file, to zero.
+func emptyFile(item fs.Item) {
+	if f, ok := item.(*File); ok {
+		f.Size, f.Usage = 0, 0
+		f.SetSharedUsage(0)
+	}
+}
+
 // adjustChain adds the deltas to the totals of dir and its ancestors.
 func adjustChain(dir statsHolder, itemCount, size, usage int64) {
 	for {

@@ -25,9 +25,9 @@
 // databases.
 //
 // The entries of a tree are fs.Item, which only read it. A Node can also
-// compute the totals of its tree and export it (EncodeJSON). RemoveEntry and
-// ReplaceEntry change a tree, keeping the totals and the hard-link index in
-// step.
+// compute the totals of its tree and export it (EncodeJSON). RemoveEntry,
+// ReplaceEntry and EmptyEntry change a tree, keeping the totals and the
+// hard-link index in step.
 //
 // A tree is not safe for concurrent use: whoever reads it while another
 // goroutine changes it must synchronise the two.
