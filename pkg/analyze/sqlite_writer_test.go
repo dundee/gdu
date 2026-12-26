@@ -4,6 +4,7 @@ package analyze
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -58,6 +59,47 @@ func TestSqliteStorageInsertRows(t *testing.T) {
 			assert.Equal(t, 'H', last.GetFlag())
 		})
 	}
+}
+
+// Inode numbers take all 64 bits, while the integers of SQLite are signed. A
+// row it refuses would take its whole batch with it.
+func TestSqliteStorageKeepsLargeInodes(t *testing.T) {
+	storage, err := openSqliteStorage(filepath.Join(t.TempDir(), "test.db"))
+	require.NoError(t, err)
+	defer storage.Close()
+
+	mtime := time.Unix(1_700_000_000, 0)
+	require.NoError(t, storage.insertRows([]sqliteRow{{id: 1, name: "root", isDir: true, mtime: mtime, flag: ' '}}))
+
+	inodes := []uint64{1, math.MaxInt64, math.MaxInt64 + 1, math.MaxUint64}
+	for i, inode := range inodes {
+		id, name := int64(i+2), fmt.Sprintf("file%d", i)
+		require.NoError(t, storage.insertRows([]sqliteRow{
+			{id: id, parentID: 1, name: name, mtime: mtime, itemCount: 1, mli: inode, flag: 'H'},
+		}))
+
+		byID, err := storage.GetItemByID(id)
+		require.NoError(t, err)
+		assert.Equal(t, inode, byID.GetMultiLinkedInode())
+		byName, err := storage.GetChildByName(1, name)
+		require.NoError(t, err)
+		assert.Equal(t, inode, byName.GetMultiLinkedInode())
+	}
+
+	children, err := storage.GetChildren(1)
+	require.NoError(t, err)
+	stored := make([]uint64, 0, len(children))
+	for _, child := range children {
+		stored = append(stored, child.GetMultiLinkedInode())
+	}
+	assert.ElementsMatch(t, inodes, stored)
+
+	parentID := int64(1)
+	id, err := storage.InsertItem(&parentID, "single", false, 0, 0, mtime, 1, math.MaxUint64, 'H')
+	require.NoError(t, err)
+	single, err := storage.GetItemByID(id)
+	require.NoError(t, err)
+	assert.Equal(t, uint64(math.MaxUint64), single.GetMultiLinkedInode())
 }
 
 // The writer inserts every row handed to it by the time it is closed, and
