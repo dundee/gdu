@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/bzip2"
 	"compress/gzip"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -207,6 +208,58 @@ func TestProcessTarFile(t *testing.T) {
 	}
 	assert.True(t, foundText, "should find test.txt")
 	assert.True(t, foundSubdir, "should find subdir")
+}
+
+// writeGNUSparseEntry writes a file of size bytes to w that is a hole up to
+// data, its end, as "tar --sparse" packs it. The tar package cannot write such
+// an entry, so the header of a regular file is turned into one.
+func writeGNUSparseEntry(t *testing.T, w io.Writer, name string, size int64, data string) {
+	t.Helper()
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	require.NoError(t, tw.WriteHeader(&tar.Header{
+		Typeflag: tar.TypeReg, Name: name, Size: int64(len(data)), Mode: 0o644, Format: tar.FormatGNU,
+	}))
+	_, err := tw.Write([]byte(data))
+	require.NoError(t, err)
+	require.NoError(t, tw.Flush())
+
+	header := buf.Bytes()[:512]
+	header[156] = tar.TypeGNUSparse
+	copy(header[386:], fmt.Sprintf("%011o\x00", size-int64(len(data)))) // offset of data
+	copy(header[398:], fmt.Sprintf("%011o\x00", len(data)))
+	copy(header[483:], fmt.Sprintf("%011o\x00", size))
+	copy(header[148:156], "        ")
+	sum := 0
+	for _, b := range header {
+		sum += int(b)
+	}
+	copy(header[148:156], fmt.Sprintf("%06o\x00 ", sum))
+
+	_, err = w.Write(buf.Bytes())
+	require.NoError(t, err)
+}
+
+func TestProcessTarFileWithSparseFile(t *testing.T) {
+	tarPath := filepath.Join(t.TempDir(), "sparse.tar")
+	f, err := os.Create(tarPath)
+	require.NoError(t, err)
+	defer f.Close()
+	writeGNUSparseEntry(t, f, "disk.img", 1<<20, "end")
+	writeTarEntries(t, f)
+
+	info, err := os.Stat(tarPath)
+	require.NoError(t, err)
+	tarDir, err := processTarFile(tarPath, info)
+	require.NoError(t, err)
+
+	sizes := map[string]int64{}
+	for file := range tarDir.GetFiles(fs.SortByName, fs.SortAsc) {
+		if !file.IsDir() {
+			sizes[file.GetName()] = file.GetSize()
+		}
+	}
+	assert.Equal(t, map[string]int64{"disk.img": 1 << 20, "test.txt": 11}, sizes)
 }
 
 // ---------------------------------------------------------------------------
