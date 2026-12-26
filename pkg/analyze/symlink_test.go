@@ -189,3 +189,41 @@ func TestFollowBrokenRelativeSymlinkKeepsTargetAsIs(t *testing.T) {
 	_, err = followSymlink("test_dir/nested/file4", false)
 	assert.Error(t, err)
 }
+
+func TestFollowSymlinkToFileThroughChain(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "file")
+	assert.Nil(t, os.WriteFile(target, []byte("hello"), 0o600))
+	assert.Nil(t, os.Symlink("file", filepath.Join(dir, "link2")))
+	assert.Nil(t, os.Symlink("link2", filepath.Join(dir, "link1")))
+
+	info, err := followSymlink(filepath.Join(dir, "link1"), false)
+	assert.NoError(t, err)
+	assert.Equal(t, "file", info.Name())
+	assert.Equal(t, int64(5), info.Size())
+}
+
+func TestFollowBrokenAbsoluteSymlink(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(dir, "link")
+	assert.Nil(t, os.Symlink(filepath.Join(dir, "missing"), link))
+
+	_, err := followSymlink(link, false)
+	assert.Error(t, err)
+}
+
+// A relative target is resolved from the link's directory, so a same-named
+// file in the working directory must not make a broken link look valid.
+func TestFollowBrokenRelativeSymlinkIgnoresWorkingDirectory(t *testing.T) {
+	dir := t.TempDir()
+	assert.Nil(t, os.WriteFile(filepath.Join(dir, "file"), []byte("hello"), 0o600))
+	sub := filepath.Join(dir, "sub")
+	assert.Nil(t, os.Mkdir(sub, 0o750))
+	link := filepath.Join(sub, "link")
+	assert.Nil(t, os.Symlink("file", link))
+
+	t.Chdir(dir)
+
+	_, err := followSymlink(link, false)
+	assert.Error(t, err)
+}
