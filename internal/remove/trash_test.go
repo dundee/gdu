@@ -244,6 +244,12 @@ func TestEscapeTrashPathPercentEncodesUnsafeBytes(t *testing.T) {
 	assert.Equal(t, "/tmp/has%20space/%25and%0A", got)
 }
 
+func TestEscapeTrashPathKeepsBytesOfNonUTF8Names(t *testing.T) {
+	// "\xe9" is a Latin-1 "e acute", which is not valid UTF-8 on its own.
+	got := escapeTrashPath("/tmp/caf\xe9/caf\u00e9")
+	assert.Equal(t, "/tmp/caf%E9/caf%C3%A9", got)
+}
+
 func TestIsEXDEV(t *testing.T) {
 	assert.True(t, isEXDEV(syscall.EXDEV))
 	assert.True(t, isEXDEV(&os.PathError{Op: "rename", Err: syscall.EXDEV}))
