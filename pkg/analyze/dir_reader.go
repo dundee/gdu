@@ -25,6 +25,20 @@ type dirStat struct {
 	mtime    time.Time
 	ownUsage int64
 	dev      uint64
+	// ino is the inode number of the directory, where the platform tells it
+	ino uint64
+	// snapshot is set by the walk for a nested btrfs subvolume it does not
+	// enter, see Options.SkipSubvolumes
+	snapshot bool
+}
+
+// flag returns the flag of the directory read with err, which listed entries
+// entries.
+func (s dirStat) flag(err error, entries int) rune {
+	if s.snapshot {
+		return snapshotFlag
+	}
+	return getDirFlag(err, entries)
 }
 
 // dirEntry is an entry of a directory, as a dirReader lists it.

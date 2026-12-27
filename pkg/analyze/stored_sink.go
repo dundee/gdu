@@ -54,7 +54,7 @@ func (*storedSink) readDir(d *storedScanDir, stat dirStat, err error, entries in
 	dir.OwnUsage, dir.Dev = stat.ownUsage, stat.dev
 	dir.SetMtime(stat.mtime)
 	d.totals = newRunningTotals(stat.mtime, stat.ownUsage)
-	d.totals.setFlag(getDirFlag(err, entries))
+	d.totals.setFlag(stat.flag(err, entries))
 }
 
 func (*storedSink) resolveOptions(*storedScanDir) resolveOptions {

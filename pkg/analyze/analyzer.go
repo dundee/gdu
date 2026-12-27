@@ -56,6 +56,9 @@ type scan struct {
 	filtering bool
 	// extents is nil unless exclusive size is on
 	extents sharedUsageMeter
+	// naturalOrder walks the subdirectories of a directory in natural name
+	// order, see SubvolumeAnalyzer
+	naturalOrder bool
 	// links counts hard-linked files once, for the analyzers that total as
 	// they scan
 	links linkTracker

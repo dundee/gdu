@@ -3,6 +3,7 @@ package analyze
 import (
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -102,6 +103,9 @@ func (w *walker[D]) walkDir(node *walkNode[D], path string) {
 		w.scan.readError(ReadError{Path: path, Dir: true, Err: err})
 		node.shown.Store(true)
 	}
+	if node.parent != nil && w.scan.isSnapshot(path, stat) {
+		stat.snapshot, entries = true, nil
+	}
 	w.sink.readDir(node.dir, stat, err, len(entries))
 	opts := w.sink.resolveOptions(node.dir)
 
@@ -146,6 +150,9 @@ func (w *walker[D]) walkDir(node *walkNode[D], path string) {
 		path string
 	}
 	children := make([]walkChild, 0, len(subdirs))
+	if w.scan.naturalOrder {
+		slices.SortFunc(subdirs, naturalCompare)
+	}
 	for _, name := range subdirs {
 		subPath := filepath.Join(path, name)
 		if w.scan.shouldSkipDir(name, subPath) {
@@ -252,6 +259,9 @@ func (t *runningTotals) addEntry(itemCount, size, usage int64, mtime time.Time, 
 func (t *runningTotals) result(filteringFiles bool) (itemCount, size, usage int64, mtime time.Time, flag rune) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.flag == snapshotFlag {
+		return 1, 0, 0, t.mtime, t.flag
+	}
 	itemCount, size, usage = resolveDirStats(t.totals, filteringFiles)
 	return itemCount, size, usage, t.mtime, t.flag
 }

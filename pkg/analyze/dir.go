@@ -316,6 +316,11 @@ func (f *Dir) GetPath() string {
 
 // itemStats returns item count, apparent usage and real usage of this dir
 func (f *Dir) itemStats(links *fs.HardLinks, filteringFiles bool) (itemCount, size, usage int64) {
+	// a skipped subvolume is its own scope, whatever was scanned inside never
+	// counts for the parent
+	if f.Flag == snapshotFlag {
+		return 1, 0, 0
+	}
 	f.updateStats(links, filteringFiles)
 	return f.GetItemCount(), f.GetSize(), f.GetUsage()
 }
@@ -332,6 +337,10 @@ func (f *Dir) UpdateStats(filteringFiles bool) *fs.HardLinks {
 // updateStats recursively updates size and item count
 func (f *Dir) updateStats(links *fs.HardLinks, filteringFiles bool) {
 	if f.extra != nil && f.extra.statsFromJSON {
+		return
+	}
+	// a skipped subvolume stays a zero sized placeholder, not an empty dir
+	if f.Flag == snapshotFlag {
 		return
 	}
 

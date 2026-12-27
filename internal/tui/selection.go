@@ -3,6 +3,7 @@ package tui
 import (
 	"log/slog"
 
+	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/device"
 	"github.com/dundee/gdu/v6/pkg/fs"
 )
@@ -21,6 +22,12 @@ func (ui *UI) fileItemSelected(row, column int) {
 
 	selectedDir := selectedDirCell.GetReference().(fs.Item)
 	if selectedDir == nil || !selectedDir.IsDir() {
+		return
+	}
+
+	// the first row below the top dir is the way up, never a snapshot to scan
+	if (row != 0 || ui.currentDir.GetPath() == ui.topDirPath) && analyze.IsUnscannedSnapshot(selectedDir) {
+		ui.scanSnapshot(selectedDir)
 		return
 	}
 

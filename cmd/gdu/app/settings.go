@@ -215,6 +215,18 @@ func (a *App) scanSettings(paths []string) (config.Scan, error) {
 			scan.TimeFilter, scan.TimeLocation = filter, loc
 		}
 	}
+
+	if !f.IncludeSnapshots && a.Getter != nil {
+		mounts, err := a.Getter.GetMounts()
+		if err != nil {
+			slog.Warn("cannot load mount points, btrfs snapshots will be counted", "err", err)
+		} else {
+			scan.SkipSubvolumes = make([]string, 0, len(mounts))
+			for _, mount := range mounts {
+				scan.SkipSubvolumes = append(scan.SkipSubvolumes, mount.MountPoint)
+			}
+		}
+	}
 	return scan, nil
 }
 

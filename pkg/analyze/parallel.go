@@ -76,7 +76,7 @@ func (s *treeSink) readDir(dir *Dir, stat dirStat, err error, entries int) {
 	lock := s.shared(dir)
 	lock.Lock()
 	defer lock.Unlock()
-	dir.Flag = getDirFlag(err, entries)
+	dir.Flag = stat.flag(err, entries)
 	dir.Files = make(fs.Files, 0, entries)
 	dir.OwnUsage, dir.Dev = stat.ownUsage, stat.dev
 	dir.SetMtime(stat.mtime)

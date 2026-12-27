@@ -37,6 +37,12 @@ type Options struct {
 	ExclusiveSize bool
 	// ArchiveBrowsing reads zip and tar archives as directories
 	ArchiveBrowsing bool
+	// SkipSubvolumes lists the mount points of the system. When not nil,
+	// nested btrfs subvolumes (snapshots) that are not mounted are listed
+	// as empty entries flagged 'S' instead of being scanned: they share their
+	// data with the original, so counting them inflates usage far beyond the
+	// size of the disk. Mounted subvolumes are scanned as any directory.
+	SkipSubvolumes map[string]struct{}
 	// OnReadError is told about every directory whose entries the scan
 	// cannot list, which it flags with '!', and every entry it cannot
 	// stat, which it leaves out. It is called from the goroutines of the

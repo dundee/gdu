@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/dundee/gdu/v6/internal/remove"
+	"github.com/dundee/gdu/v6/pkg/analyze"
 	"github.com/dundee/gdu/v6/pkg/fs"
 )
 
@@ -99,6 +100,10 @@ func (ui *UI) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 func (ui *UI) handleNodes(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Query().Get("path")
+	if err := ui.openSnapshot(r.Context(), path); err != nil {
+		writeNodeError(w, err)
+		return
+	}
 	defer ui.readTree()()
 
 	node, err := ui.findNode(path)
@@ -112,6 +117,10 @@ func (ui *UI) handleNodes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (ui *UI) handleTree(w http.ResponseWriter, r *http.Request) {
+	if err := ui.openSnapshot(r.Context(), r.URL.Query().Get("path")); err != nil {
+		writeNodeError(w, err)
+		return
+	}
 	defer ui.readTree()()
 	node, err := ui.findNode(r.URL.Query().Get("path"))
 	if err != nil {
@@ -164,6 +173,10 @@ func (ui *UI) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
 	unlock()
 	if err != nil {
 		writeNodeError(w, err)
+		return
+	}
+	if analyze.InSnapshotScope(node) {
+		writeError(w, http.StatusForbidden, errSnapshotReadOnly.Error())
 		return
 	}
 	mode := remove.ModeRemove
@@ -239,6 +252,8 @@ func writeNodeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errOutsideRoot):
 		writeError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, errSnapshotUnsupported):
+		writeError(w, http.StatusNotImplemented, err.Error())
 	case errors.Is(err, errNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
 	default:
