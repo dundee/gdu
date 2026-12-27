@@ -58,6 +58,21 @@ func TestShowSymlinkTargetFlagRegistered(t *testing.T) {
 	}
 }
 
+func TestBlockSizeFlag(t *testing.T) {
+	require.Empty(t, withConfig(t, nil, []byte("block-size: 1M\n")))
+	require.Equal(t, "1M", af.BlockSize)
+	flags := rootCmd.Flags()
+	flag := flags.Lookup("block-size")
+	require.NotNil(t, flag)
+
+	for _, value := range []string{"", "0", "-1", "1Z", "8E"} {
+		assert.ErrorContains(t, flag.Value.Set(value), "invalid block size")
+	}
+	require.NoError(t, flag.Value.Set("1K"))
+	assert.Equal(t, "1K", af.BlockSize)
+	assert.Equal(t, "show-relative-size", flags.ShorthandLookup("B").Name)
+}
+
 func TestMinSizeFlagRegistered(t *testing.T) {
 	flag := rootCmd.Flags().Lookup("min-size")
 	require.NotNil(t, flag)

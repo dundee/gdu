@@ -154,7 +154,7 @@ func TestSetBlockSizeFromEnvironment(t *testing.T) {
 }
 
 func TestFormatBlockSize(t *testing.T) {
-	ui := &UI{blockSize: 1000, blockSuffix: "kB"}
+	ui := &UI{blockSize: &config.BlockSize{Bytes: 1000, Suffix: "kB"}}
 
 	tests := []struct {
 		size     int64
@@ -205,11 +205,13 @@ func TestParseBlockSize(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.value, func(t *testing.T) {
-			size, suffix, ok := parseBlockSize(test.value)
-			assert.Equal(t, test.valid, ok)
-			if ok {
-				assert.Equal(t, test.size, size)
-				assert.Equal(t, test.suffix, suffix)
+			block, err := ParseBlockSize(test.value)
+			if test.valid {
+				require.NoError(t, err)
+				assert.Equal(t, test.size, block.Bytes)
+				assert.Equal(t, test.suffix, block.Suffix)
+			} else {
+				assert.Error(t, err)
 			}
 		})
 	}

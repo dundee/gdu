@@ -30,8 +30,7 @@ type UI struct {
 	ShowApparentSize       bool
 	ShowRelativeSize       bool
 	FilteringFiles         bool
-	blockSize              int64
-	blockSuffix            string
+	blockSize              *config.BlockSize
 	// otherDevices are the mount points of other devices below the device
 	// scanned, see IgnoreOtherDevices
 	otherDevices map[string]struct{}
@@ -66,6 +65,10 @@ func NewUI(analyzer analyze.Analyzer, s *config.Settings) *UI {
 		archiveBrowsing:        s.Scan.ArchiveBrowsing,
 		minSize:                s.Scan.MinSize,
 	}
+	if block := s.Display.BlockSize; block != nil {
+		ui.blockSize = block
+		ui.UseSIPrefix = block.SI
+	}
 	if filter, loc := s.Scan.TimeFilter, s.Scan.TimeLocation; filter != nil {
 		ui.timeFilter = func(mtime time.Time) bool {
 			return filter.IncludeByTimeFilter(mtime, loc)
@@ -92,8 +95,12 @@ func (ui *UI) ScanOptions() analyze.Options {
 	}
 }
 
-// SetBlockSizeFromEnvironment applies the BLOCK_SIZE or BLOCKSIZE output format.
+// SetBlockSizeFromEnvironment applies BLOCK_SIZE or BLOCKSIZE unless the
+// user chose a format with --block-size.
 func (ui *UI) SetBlockSizeFromEnvironment() {
+	if ui.blockSize != nil {
+		return
+	}
 	value, ok := os.LookupEnv("BLOCK_SIZE")
 	if !ok {
 		value, ok = os.LookupEnv("BLOCKSIZE")
@@ -102,36 +109,39 @@ func (ui *UI) SetBlockSizeFromEnvironment() {
 		return
 	}
 
-	switch value {
-	case "human-readable":
-		return
-	case "si":
-		ui.UseSIPrefix = true
-		return
+	if block, err := ParseBlockSize(value); err == nil {
+		ui.blockSize = block
+		ui.UseSIPrefix = block.SI
 	}
+}
 
-	blockSize, suffix, ok := parseBlockSize(value)
-	if !ok {
-		return
+// ParseBlockSize parses the size formats accepted by --block-size and BLOCK_SIZE.
+func ParseBlockSize(value string) (*config.BlockSize, error) {
+	switch value {
+	case "human-readable", "si":
+		return &config.BlockSize{SI: value == "si"}, nil
 	}
-	ui.blockSize = blockSize
-	ui.blockSuffix = suffix
+	blockSize, suffix, ok := parseFixedBlockSize(value)
+	if !ok {
+		return nil, fmt.Errorf("invalid block size %q", value)
+	}
+	return &config.BlockSize{Bytes: blockSize, Suffix: suffix}, nil
 }
 
 // FormatBlockSize formats size as a rounded-up count of configured blocks.
 func (ui *UI) FormatBlockSize(size int64) (string, bool) {
-	if ui.blockSize == 0 {
+	if ui.blockSize == nil || ui.blockSize.Bytes == 0 {
 		return "", false
 	}
 
-	blocks := size / ui.blockSize
-	if size > 0 && size%ui.blockSize != 0 {
+	blocks := size / ui.blockSize.Bytes
+	if size > 0 && size%ui.blockSize.Bytes != 0 {
 		blocks++
 	}
-	return strconv.FormatInt(blocks, 10) + ui.blockSuffix, true
+	return strconv.FormatInt(blocks, 10) + ui.blockSize.Suffix, true
 }
 
-func parseBlockSize(value string) (blockSize int64, suffix string, ok bool) {
+func parseFixedBlockSize(value string) (blockSize int64, suffix string, ok bool) {
 	if value == "" {
 		return 0, "", false
 	}

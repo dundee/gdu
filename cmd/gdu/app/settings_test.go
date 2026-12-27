@@ -22,6 +22,9 @@ func TestConflictingFlagsAreRefused(t *testing.T) {
 		want  string
 	}{
 		{Flags{NoPrefix: true, UseSIPrefix: true}, "--no-prefix and --si"},
+		{Flags{BlockSize: "1K", UseSIPrefix: true}, "--block-size and --si"},
+		{Flags{BlockSize: "1K", ShowInKiB: true}, "--block-size and --show-in-kib"},
+		{Flags{BlockSize: "1K", NoPrefix: true}, "--block-size and --no-prefix"},
 		{Flags{Interactive: true, NonInteractive: true}, "--interactive and --non-interactive"},
 		{Flags{SequentialScanning: true, DbPath: "x.badger"}, "--sequential and --db"},
 		{Flags{Web: true, OutputFile: "out.json"}, "--web and --output-file"},
@@ -169,6 +172,44 @@ func TestSettingsResolveTimeFilter(t *testing.T) {
 		assert.False(t, s.Scan.TimeFilter.IncludeByTimeFilter(time.Now(), s.Scan.TimeLocation))
 		assert.True(t, s.Scan.TimeFilter.IncludeByTimeFilter(time.Now().Add(72*time.Hour), s.Scan.TimeLocation))
 	}
+}
+
+func TestBlockSizeOverridesEnvironment(t *testing.T) {
+	t.Setenv("BLOCK_SIZE", "1M")
+	t.Setenv("BLOCKSIZE", "1")
+	path := filepath.Join(t.TempDir(), "sample")
+	require.NoError(t, os.WriteFile(path, make([]byte, 1025), 0o600))
+
+	for _, tc := range []struct{ value, want string }{
+		{"", "1 sample"},
+		{"1K", "2 sample"},
+		{"1", "1025 sample"},
+		{"kB", "2kB sample"},
+		{"human-readable", "1.0 KiB sample"},
+		{"si", "1.0 kB sample"},
+	} {
+		flags := &Flags{ShowApparentSize: true, Summarize: true, BlockSize: tc.value}
+		out, err := runApp(flags, []string{path}, false, testdev.DevicesInfoGetterMock{})
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, out, "block size %q", tc.value)
+	}
+}
+
+func TestSettingsRejectInvalidBlockSize(t *testing.T) {
+	a := &App{Flags: &Flags{BlockSize: "0"}}
+	_, err := a.settings(nil)
+	assert.ErrorContains(t, err, "--block-size")
+}
+
+func TestBlockSizeKeepsExportedBytes(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "sample"), make([]byte, 1025), 0o600))
+	report := filepath.Join(t.TempDir(), "report.json")
+	_, err := runApp(&Flags{BlockSize: "1K", OutputFile: report}, []string{dir}, false, testdev.DevicesInfoGetterMock{})
+	require.NoError(t, err)
+	content, err := os.ReadFile(report)
+	require.NoError(t, err)
+	assert.Contains(t, string(content), `"asize":1025`)
 }
 
 func TestSettingsResolveMinSize(t *testing.T) {

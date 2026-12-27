@@ -50,6 +50,14 @@ type Scan struct {
 	ArchiveBrowsing bool
 }
 
+// BlockSize formats terminal sizes as block counts, or with automatic
+// prefixes when Bytes is zero.
+type BlockSize struct {
+	Bytes  int64
+	Suffix string
+	SI     bool
+}
+
 // Display says how sizes, counts and items are shown.
 type Display struct {
 	Colors   bool
@@ -63,6 +71,7 @@ type Display struct {
 	// FixedUnit shows every size in this unit ("k"), or in the best one when
 	// empty
 	FixedUnit     string
+	BlockSize     *BlockSize
 	ItemCount     bool
 	MTime         bool
 	SymlinkTarget bool
