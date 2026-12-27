@@ -74,6 +74,12 @@ func (a *App) validate(paths []string) error {
 	if a.Flags.MinSize < 0 {
 		return errors.New("--min-size must be non-negative")
 	}
+	if a.Flags.Top < 0 {
+		return errors.New("--top must be non-negative")
+	}
+	if a.Flags.Depth < 0 {
+		return errors.New("--depth must be non-negative")
+	}
 	for _, c := range conflicts {
 		if c.set(a.Flags) {
 			return fmt.Errorf("%s and %s cannot be used at once", c.first, c.second)

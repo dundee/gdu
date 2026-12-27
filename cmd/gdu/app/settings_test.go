@@ -197,6 +197,20 @@ func TestSettingsRejectNegativeMinSize(t *testing.T) {
 	assert.ErrorContains(t, err, "--min-size must be non-negative")
 }
 
+func TestSettingsRejectNegativeTopAndDepth(t *testing.T) {
+	for _, flags := range []*Flags{{Top: -1}, {Depth: -1}} {
+		a := &App{Flags: flags}
+
+		err := a.validate(nil)
+
+		if flags.Top < 0 {
+			assert.ErrorContains(t, err, "--top must be non-negative")
+		} else {
+			assert.ErrorContains(t, err, "--depth must be non-negative")
+		}
+	}
+}
+
 func TestMinSizeInNonInteractiveAndExportModes(t *testing.T) {
 	dir := t.TempDir()
 	root := filepath.Join(dir, "scan")
