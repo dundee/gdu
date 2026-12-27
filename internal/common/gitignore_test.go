@@ -234,19 +234,21 @@ func TestSetIgnoreFromGitignoreNegatedPattern(t *testing.T) {
 }
 
 func TestSetIgnoreFromGitignoreMatchEverythingPattern(t *testing.T) {
-	for _, pattern := range []string{"*", "**", "**/", "/**", "**/*"} {
+	rootsCases := [][]string{nil, {"/scan/root"}, {"/"}, {`C:\`}, {"/scan/one", "/scan/two"}}
+	for _, pattern := range []string{"*", "**", "**/", "/*", "/*/", "/**", "/**/", "**/*"} {
 		t.Run(pattern, func(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, ".gitignore")
 			err := os.WriteFile(path, []byte("node_modules\n"+pattern+"\n"), 0o600)
 			assert.Nil(t, err)
 
-			ui := newTestUI()
-			err = ui.SetIgnoreFromGitignoreFile(path, nil)
+			for _, roots := range rootsCases {
+				ui := newTestUI()
+				err = ui.SetIgnoreFromGitignoreFile(path, roots)
 
-			assert.NotNil(t, err)
-			assert.Contains(t, err.Error(), "line 2")
-			assert.Contains(t, err.Error(), "matches every directory")
+				assert.ErrorContains(t, err, "line 2")
+				assert.ErrorContains(t, err, "matches every directory")
+			}
 		})
 	}
 }

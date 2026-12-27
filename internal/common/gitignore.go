@@ -138,7 +138,7 @@ func TranslateGitignorePattern(pattern string, scanRoots []string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	if matchesEveryPath(compiled) {
+	if matchesEveryPath(compiled, rooted, scanRoots) {
 		return "", errors.New(
 			"pattern matches every directory, which would hide the whole scan")
 	}
@@ -185,9 +185,14 @@ func scanRootPrefix(scanRoots []string) string {
 // would prune the entire scan. Patterns such as "*", "**" or "/**" are legal
 // gitignore but meaningless to gdu, and silently returning an empty tree is
 // far worse than refusing the pattern. The sentinels use NUL bytes so that no
-// realistic pattern can match them by intent.
-func matchesEveryPath(compiled *regexp.Regexp) bool {
-	return compiled.MatchString("\x00\x01") || compiled.MatchString("\x00\x01/\x02\x03")
+// realistic pattern can match them by intent; a rooted pattern is probed
+// under the scanned root it is anchored to.
+func matchesEveryPath(compiled *regexp.Regexp, rooted bool, scanRoots []string) bool {
+	prefix := ""
+	if rooted && len(scanRoots) > 0 {
+		prefix = strings.TrimRight(scanRoots[0], `/\`) + "/"
+	}
+	return compiled.MatchString(prefix+"\x00\x01") || compiled.MatchString(prefix+"\x00\x01/\x02\x03")
 }
 
 // writeGitignorePatternPart translates the pattern element starting at
