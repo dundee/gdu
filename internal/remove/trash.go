@@ -178,14 +178,14 @@ func writeTrashInfo(infoPath, absSrc string) error {
 
 func escapeTrashPath(p string) string {
 	var b strings.Builder
-	for _, r := range p {
-		if r == '/' || r == '-' || r == '.' || r == '_' || r == '~' ||
-			(r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
+	// Escape byte by byte: a file name does not have to be valid UTF-8.
+	for i := range len(p) {
+		c := p[i]
+		if c == '/' || c == '-' || c == '.' || c == '_' || c == '~' ||
+			(c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
+			b.WriteByte(c)
 		} else {
-			for _, by := range []byte(string(r)) {
-				fmt.Fprintf(&b, "%%%02X", by)
-			}
+			fmt.Fprintf(&b, "%%%02X", c)
 		}
 	}
 	return b.String()
