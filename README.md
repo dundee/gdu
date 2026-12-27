@@ -58,6 +58,7 @@ Available Commands:
 
 Flags:
       --archive-browsing               Enable browsing of zip/jar/tar archives (tar, tar.gz, tar.bz2, tar.xz)
+      --block-size SIZE                Show terminal sizes in blocks of SIZE (e.g. 1, 1K, kB), rounded up
       --collapse-path                  Collapse single-child directory chains
       --config-file string             Read config from file (default is $HOME/.gdu.yaml)
       --ctrl-c-quits                   Quit gdu when Ctrl+C is pressed during a scan instead of stopping the scan and keeping results (Esc always stops the scan)
@@ -227,7 +228,9 @@ Combining `--top` with `-o` exports the selected files and the directory hierarc
 
 The export is in ncdu's format, so `ncdu -f` opens it too. As ncdu reads it, a directory's `dsize` is the disk usage of the directory itself; its totals, which gdu reads back, are in `gdu_asize`, `gdu_dsize` and `items`, keys ncdu ignores. Exports written by earlier gdu versions, with the totals in `asize` and `dsize`, and exports written by ncdu are read as they were meant. By default the export includes every attribute. Use `--output-attrs=asize,dsize` to emit only selected optional attributes; `name` is always included. Available attributes are `asize`, `dsize`, `shsize`, `items`, `mtime`, `notreg`, and `ino`. A directory that could not be read in full carries `"read_error":true`. With `--archive-browsing`, an archive and the directories in it carry `"gdu_archive"` (`"zip"` or `"tar"`), so that gdu reads their totals back instead of adding up their uncompressed entries; ncdu still adds them up. When importing, `notreg` and `hlnkc` mark a non-regular or hard-linked file only when they are `true`; an explicit `false` is treated like an omitted flag.
 
-Gdu honors `BLOCK_SIZE` and `BLOCKSIZE` in terminal output. `BLOCK_SIZE` takes precedence; both accept GNU coreutils block-size values such as `1K`, `kB`, `human-readable`, and `si`. Explicit size-format flags override these environment variables. Exported JSON always retains raw byte values.
+Use `gdu -ns --block-size=1K ./build` to print the total disk usage in 1024-byte blocks, rounded up. To count apparent bytes, use `gdu -nas --block-size=1 file`. With `-a`, a 1025-byte file displays as `2` with `--block-size=1K` and `2kB` with `--block-size=kB`. A unit alone keeps its suffix.
+
+`--block-size` accepts the same values as `BLOCK_SIZE` and `BLOCKSIZE`, including `human-readable` and `si` for automatic binary and decimal prefixes. Explicit size-format flags override both variables, and `BLOCK_SIZE` takes precedence over `BLOCKSIZE`. Do not combine `--block-size` with `--si`, `-k` or `--no-prefix`. Exported JSON always retains raw byte values.
 
 Hard links are counted only once.
 

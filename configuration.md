@@ -223,6 +223,10 @@ Show sizes as raw numbers without any prefixes (SI or binary) in non-interactive
 
 Show sizes in KiB (or kB with `use-si-prefix`) in non-interactive mode
 
+#### `block-size`
+
+Show terminal sizes in blocks, rounded up. For example, `block-size: 1K` counts 1024-byte blocks, `1` counts bytes and `kB` counts 1000-byte blocks with a kB suffix. Use `human-readable` or `si` for automatic binary or decimal prefixes. The command-line option `--block-size` overrides this setting, which overrides `BLOCK_SIZE` and `BLOCKSIZE`. Incompatible with `use-si-prefix`, `show-in-kib` and `no-prefix`.
+
 #### `reverse-sort`
 
 Reverse the sorting order in non-interactive mode (smallest to largest by default)

@@ -145,6 +145,18 @@ items in directory
 \f[B]\-k\f[R], \f[B]\-\-show\-in\-kib\f[R][=false] Show sizes in KiB (or
 kB with \(ensi) in non\-interactive mode
 .PP
+\f[B]\-\-block\-size\f[R]=SIZE Show terminal sizes in blocks of SIZE,
+rounded up.
+For example, \f[B]gdu \-ns \-\-block\-size=1K ./build\f[R] counts
+1024\-byte blocks.
+Use \f[B]1\f[R] for bytes, \f[B]kB\f[R] for 1000\-byte blocks with a
+suffix, or \f[B]human\-readable\f[R] or \f[B]si\f[R] for automatic
+binary or decimal prefixes.
+Overrides BLOCK_SIZE and BLOCKSIZE.
+Cannot be combined with \f[B]\-\-si\f[R], \f[B]\-k\f[R] or
+\f[B]\-\-no\-prefix\f[R].
+JSON sizes stay in bytes.
+.PP
 \f[B]\-M\f[R], \f[B]\-\-show\-mtime\f[R][=false] Show latest mtime of
 items in directory
 .PP

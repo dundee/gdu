@@ -127,6 +127,14 @@ sibling instead of the parent directory
 
 **-k**, **\--show-in-kib**\[=false\] Show sizes in KiB (or kB with --si) in non-interactive mode
 
+**\--block-size**=SIZE
+    Show terminal sizes in blocks of SIZE, rounded up.
+    For example, **gdu -ns \--block-size=1K ./build** counts 1024-byte blocks.
+    Use **1** for bytes, **kB** for 1000-byte blocks with a suffix, or
+    **human-readable** or **si** for automatic binary or decimal prefixes.
+    Overrides BLOCK_SIZE and BLOCKSIZE. Cannot be combined with
+    **\--si**, **-k** or **\--no-prefix**. JSON sizes stay in bytes.
+
 **-M**, **\--show-mtime**\[=false\] Show latest mtime of items in directory
 
 **\--show-symlink-target**\[=false\] Show symlink target (name -> target) in the file list

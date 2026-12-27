@@ -92,6 +92,7 @@ type Flags struct {
 	UseSIPrefix        bool      `yaml:"use-si-prefix"`
 	NoPrefix           bool      `yaml:"no-prefix"`
 	ShowInKiB          bool      `yaml:"show-in-kib"`
+	BlockSize          string    `yaml:"block-size"`
 	WriteConfig        bool      `yaml:"-"`
 	ReverseSort        bool      `yaml:"reverse-sort"`
 	ChangeCwd          bool      `yaml:"change-cwd"`

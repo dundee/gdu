@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/dundee/gdu/v6/cmd/gdu/app"
+	"github.com/dundee/gdu/v6/internal/common"
 	"github.com/dundee/gdu/v6/internal/selfupdate"
 	"github.com/dundee/gdu/v6/pkg/device"
 )
@@ -125,6 +126,13 @@ func init() {
 	flags.BoolVar(&af.UseSIPrefix, "si", false, "Show sizes with decimal SI prefixes (kB, MB, GB) instead of binary prefixes (KiB, MiB, GiB)")
 	flags.BoolVar(&af.NoPrefix, "no-prefix", false, "Show sizes as raw numbers without any prefixes (SI or binary) in non-interactive mode")
 	flags.BoolVarP(&af.ShowInKiB, "show-in-kib", "k", false, "Show sizes in KiB (or kB with --si) in non-interactive mode")
+	flags.Func("block-size", "Show terminal sizes in blocks of `SIZE` (e.g. 1, 1K, kB), rounded up", func(value string) error {
+		if _, err := common.ParseBlockSize(value); err != nil {
+			return err
+		}
+		af.BlockSize = value
+		return nil
+	})
 	flags.BoolVar(&af.ReverseSort, "reverse-sort", false, "Reverse the sorting order in non-interactive mode (smallest to largest by default)")
 	flags.BoolVar(&af.Mouse, "mouse", false, "Use mouse")
 	flags.BoolVar(&af.NoDelete, "no-delete", false, "Do not allow deletions")

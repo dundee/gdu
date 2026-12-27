@@ -45,6 +45,7 @@ const (
 	flagInputFile       = "--input-file"
 	flagReadFromStorage = "--read-from-storage"
 	flagWeb             = "--web"
+	flagBlockSize       = "--block-size"
 )
 
 // conflict is a pair of flags which cannot be used at once.
@@ -57,6 +58,9 @@ type conflict struct {
 // rather than silently preferring one.
 var conflicts = []conflict{
 	{"--no-prefix", "--si", func(f *Flags) bool { return f.NoPrefix && f.UseSIPrefix }},
+	{flagBlockSize, "--si", func(f *Flags) bool { return f.BlockSize != "" && f.UseSIPrefix }},
+	{flagBlockSize, "--show-in-kib", func(f *Flags) bool { return f.BlockSize != "" && f.ShowInKiB }},
+	{flagBlockSize, "--no-prefix", func(f *Flags) bool { return f.BlockSize != "" && f.NoPrefix }},
 	{"--interactive", "--non-interactive", func(f *Flags) bool { return f.Interactive && f.NonInteractive }},
 	{"--sequential", "--db", func(f *Flags) bool { return f.SequentialScanning && f.DbPath != "" }},
 	{flagWeb, flagOutputFile, func(f *Flags) bool { return f.Web && f.OutputFile != "" }},
@@ -101,6 +105,13 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 	if err != nil {
 		return config.Settings{}, err
 	}
+	var blockSize *config.BlockSize
+	if f.BlockSize != "" {
+		blockSize, err = common.ParseBlockSize(f.BlockSize)
+		if err != nil {
+			return config.Settings{}, fmt.Errorf("--block-size: %w", err)
+		}
+	}
 	scan, err := a.scanSettings(paths)
 	if err != nil {
 		return config.Settings{}, err
@@ -132,6 +143,7 @@ func (a *App) settings(paths []string) (config.Settings, error) {
 			SIPrefix:      f.UseSIPrefix,
 			NoPrefix:      f.NoPrefix,
 			FixedUnit:     fixedUnit,
+			BlockSize:     blockSize,
 			ItemCount:     f.ShowItemCount,
 			MTime:         f.ShowMTime,
 			SymlinkTarget: f.ShowSymlinkTarget,
