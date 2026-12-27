@@ -107,7 +107,7 @@ func (ui *UI) handleCtrlC(key *tcell.EventKey) *tcell.EventKey {
 	if key.Key() != tcell.KeyCtrlC {
 		return key
 	}
-	if ui.ctrlCQuits {
+	if ui.ctrlCQuits || ui.stopAnalysisInput != nil {
 		ui.quitNow()
 		return nil
 	}

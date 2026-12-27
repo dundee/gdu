@@ -12,6 +12,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -160,6 +161,20 @@ func scanProgressTitle(current, total int) string {
 
 // ReadAnalysis reads analysis report from JSON file
 func (ui *UI) ReadAnalysis(input io.Reader) error {
+	ui.readAnalysis(input, nil)
+	return nil
+}
+
+// ReadAnalysisFile starts an import and takes ownership of input.
+func (ui *UI) ReadAnalysisFile(input *os.File) {
+	ui.readAnalysis(input, sync.OnceFunc(func() {
+		if err := input.Close(); err != nil {
+			slog.Warn("closing input file", "path", input.Name(), "err", err)
+		}
+	}))
+}
+
+func (ui *UI) readAnalysis(input io.Reader, closeInput func()) {
 	ui.progress = tview.NewTextView().SetText("Reading analysis from file...")
 	ui.progress.SetBorder(true).SetBorderPadding(2, 2, 2, 2)
 	ui.progress.SetTitle(" Reading... ")
@@ -175,33 +190,56 @@ func (ui *UI) ReadAnalysis(input io.Reader) error {
 
 	ui.pages.AddPage("progress", flex, true, true)
 
-	go func() {
-		dir, err := ui.session.Load(input)
-		if err != nil {
-			ui.app.QueueUpdateDraw(func() {
-				ui.pages.RemovePage("progress")
-				ui.showErr("Error reading file", err)
-			})
-			if ui.done != nil {
-				ui.done <- struct{}{}
-			}
-			return
-		}
+	stop := make(chan struct{})
+	ready := tcell.NewEventKey(tcell.KeyRune, 0, tcell.ModNone)
+	type result struct {
+		dir analyze.Node
+		err error
+	}
+	results := make(chan result, 1)
 
-		topDirPath := dir.GetPath()
-		ui.app.QueueUpdateDraw(func() {
-			ui.topDirPath = topDirPath
-			ui.currentDir = dir
-			ui.showDir()
+	ui.stopAnalysisInput = func() {
+		ui.stopAnalysisInput = nil
+		close(stop)
+		ui.app.SetInputCapture(ui.keyPressed)
+		if closeInput != nil {
+			closeInput()
+		}
+	}
+	ui.app.SetInputCapture(func(key *tcell.EventKey) *tcell.EventKey {
+		if key != ready {
+			return ui.keyPressed(key)
+		}
+		loaded := <-results
+		ui.stopAnalysisInput()
+		if loaded.err != nil {
 			ui.pages.RemovePage("progress")
-		})
-
-		if ui.done != nil {
-			ui.done <- struct{}{}
+			ui.showErr("Error reading file", loaded.err)
+			return nil
 		}
-	}()
+		ui.topDirPath = loaded.dir.GetPath()
+		ui.currentDir = loaded.dir
+		ui.showDir()
+		ui.pages.RemovePage("progress")
+		return nil
+	})
 
-	return nil
+	go func() {
+		if ui.done != nil {
+			defer func() { ui.done <- struct{}{} }()
+		}
+		dir, err := ui.session.Load(input)
+		if closeInput != nil {
+			closeInput()
+		}
+		select {
+		case <-stop:
+			return
+		case results <- result{dir: dir, err: err}:
+		}
+		// QueueUpdateDraw would wait for a loop that may already have stopped.
+		ui.postKeyEvent(ready, stop)
+	}()
 }
 
 // ReadFromStorage shows the analysis of path stored by an earlier scan with

@@ -63,6 +63,7 @@ func (ui *UI) shouldConfirmQuit() bool {
 }
 
 func (ui *UI) doQuit(printCurrentDirPath bool) {
+	ui.cancelAnalysisImport()
 	clearTerminalProgress()
 	ui.app.Stop()
 	ui.printMarkedPaths()

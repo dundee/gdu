@@ -9,13 +9,16 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dundee/gdu/v6/internal/cleanup"
 	"github.com/dundee/gdu/v6/internal/testapp"
 	"github.com/dundee/gdu/v6/internal/testdev"
 	"github.com/dundee/gdu/v6/internal/testdir"
 	"github.com/dundee/gdu/v6/pkg/device"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 )
 
@@ -285,6 +288,53 @@ func TestReadAnalysisFromFile(t *testing.T) {
 	assert.NotEmpty(t, out)
 	assert.Contains(t, out, "main.go")
 	assert.Nil(t, err)
+}
+
+func TestReadAnalysisFromFileInTerminal(t *testing.T) {
+	terminal, screen := testapp.CreateTestAppWithSimScreen(80, 25)
+	defer terminal.Stop()
+	drawn := make(chan struct{}, 1)
+	terminal.SetAfterDrawFunc(func(frame tcell.Screen) {
+		width, height := frame.Size()
+		for y := range height {
+			var row strings.Builder
+			for x := range width {
+				cell, _, _ := frame.Get(x, y)
+				row.WriteString(cell)
+			}
+			if strings.Contains(row.String(), "main.go") {
+				select {
+				case drawn <- struct{}{}:
+				default:
+				}
+				return
+			}
+		}
+	})
+
+	app := App{
+		Flags:   &Flags{InputFile: "../../../internal/testdata/test.json"},
+		Istty:   true,
+		TermApp: terminal,
+		Screen:  screen,
+		Writer:  io.Discard,
+	}
+	done := make(chan error, 1)
+	go func() { done <- app.Run() }()
+	select {
+	case err := <-done:
+		t.Fatalf("gdu exited before displaying the imported report: %v", err)
+	case <-drawn:
+		require.NoError(t, screen.PostEvent(tcell.NewEventKey(tcell.KeyCtrlC, 0, tcell.ModNone)))
+	case <-time.After(2 * time.Second):
+		t.Fatal("gdu did not display main.go from the imported report")
+	}
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("gdu did not exit after Ctrl+C")
+	}
 }
 
 func TestReadWrongAnalysisFromFile(t *testing.T) {
