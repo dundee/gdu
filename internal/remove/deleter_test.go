@@ -3,6 +3,7 @@ package remove
 import (
 	"archive/zip"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -377,6 +378,34 @@ func TestDeleterRefusesSwappedAncestor(t *testing.T) {
 		content, err := os.ReadFile(filepath.Join(outside, "b", "c"))
 		require.NoError(t, err)
 		assert.Equal(t, "precious", string(content))
+	}
+}
+
+// A directory swapped for a link since the scan is removed as the link it is
+// now: nothing is removed from the directory the link leads to.
+func TestDeleterRemovesSwappedDirAsLink(t *testing.T) {
+	for _, parallel := range []bool{false, true} {
+		t.Run(fmt.Sprintf("parallel %v", parallel), func(t *testing.T) {
+			root := makeScanRoot(t)
+			kept := filepath.Join(root, "other", "b", "c")
+			require.NoError(t, os.MkdirAll(filepath.Dir(kept), 0o755))
+			writeFile(t, kept, "precious")
+			tree := scanTree(t, root, false)
+			require.NoError(t, os.RemoveAll(filepath.Join(root, "dir")))
+			if err := os.Symlink("other", filepath.Join(root, "dir")); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			var opts []Option
+			if parallel {
+				opts = append(opts, WithParallel())
+			}
+
+			require.NoError(t, NewDeleter([]string{root}, opts...).Delete(tree, child(t, tree, "dir"), ModeRemove))
+
+			assert.FileExists(t, kept)
+			assert.NoFileExists(t, filepath.Join(root, "dir"))
+			assert.False(t, hasChild(tree, "dir"))
+		})
 	}
 }
 

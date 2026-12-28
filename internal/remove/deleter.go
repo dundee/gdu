@@ -311,9 +311,36 @@ func (d *Deleter) remove(dir, item fs.Item) error {
 // concurrencyLimit bounds the subdirectories removed at once by WithParallel.
 var concurrencyLimit = make(chan struct{}, 3*runtime.GOMAXPROCS(0))
 
+// openDir opens the directory lying at rel inside root. It reports false for
+// anything else, a link to a directory included, and for a directory which
+// cannot be opened.
+func openDir(root *os.Root, rel string) (*os.Root, bool) {
+	info, err := root.Lstat(rel)
+	if err != nil || !info.IsDir() {
+		return nil, false
+	}
+	dir, err := root.OpenRoot(rel)
+	if err != nil {
+		return nil, false
+	}
+	if opened, err := dir.Stat("."); err != nil || !sameFile(info, opened) {
+		_ = dir.Close()
+		return nil, false
+	}
+	return dir, true
+}
+
 // removeSubdirsParallel removes the subdirectories among entries, the entries
-// of the directory lying at rel inside root, concurrently.
+// of the directory lying at rel inside root, concurrently. It leaves
+// everything to the caller when rel is no longer a directory: removing the
+// entries of a link by their path would remove those of its target.
 func removeSubdirsParallel(root *os.Root, rel string, entries fs.Files) error {
+	dir, ok := openDir(root, rel)
+	if !ok {
+		return nil
+	}
+	defer dir.Close()
+
 	var (
 		wait     sync.WaitGroup
 		errOnce  sync.Once
@@ -330,7 +357,7 @@ func removeSubdirsParallel(root *os.Root, rel string, entries fs.Files) error {
 		wait.Go(func() {
 			concurrencyLimit <- struct{}{}
 			defer func() { <-concurrencyLimit }()
-			if err := root.RemoveAll(filepath.Join(rel, name)); err != nil {
+			if err := dir.RemoveAll(name); err != nil {
 				errOnce.Do(func() { firstErr = err })
 			}
 		})
