@@ -227,6 +227,8 @@ Combining `--top` with `-o` exports the selected files and the directory hierarc
 
 The export is in ncdu's format, so `ncdu -f` opens it too. As ncdu reads it, a directory's `dsize` is the disk usage of the directory itself; its totals, which gdu reads back, are in `gdu_asize`, `gdu_dsize` and `items`, keys ncdu ignores. Exports written by earlier gdu versions, with the totals in `asize` and `dsize`, and exports written by ncdu are read as they were meant. By default the export includes every attribute. Use `--output-attrs=asize,dsize` to emit only selected optional attributes; `name` is always included. Available attributes are `asize`, `dsize`, `shsize`, `items`, `mtime`, `notreg`, and `ino`. A directory that could not be read in full carries `"read_error":true`. With `--archive-browsing`, an archive and the directories in it carry `"gdu_archive"` (`"zip"` or `"tar"`), so that gdu reads their totals back instead of adding up their uncompressed entries; ncdu still adds them up. When importing, `notreg` and `hlnkc` mark a non-regular or hard-linked file only when they are `true`; an explicit `false` is treated like an omitted flag.
 
+For example, `gdu --depth 1 --output-attrs=asize,dsize -o report.json path` keeps both sizes for each top-level directory when you open the report with `gdu -f report.json`. Include `items` too if you need counts for entries omitted by the depth limit.
+
 Gdu honors `BLOCK_SIZE` and `BLOCKSIZE` in terminal output. `BLOCK_SIZE` takes precedence; both accept GNU coreutils block-size values such as `1K`, `kB`, `human-readable`, and `si`. Explicit size-format flags override these environment variables. Exported JSON always retains raw byte values.
 
 Hard links are counted only once.
