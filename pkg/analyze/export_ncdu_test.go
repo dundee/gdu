@@ -159,6 +159,34 @@ func TestTruncatedExportKeepsItsTotals(t *testing.T) {
 	assert.Equal(t, int64(4096), dir.OwnUsage)
 }
 
+// --output-attrs can leave out any of the three totals. Neither a cut
+// directory nor a browsed archive can recover its sizes from its entries.
+func TestReadAnalysisKeepsSelectedTotals(t *testing.T) {
+	for _, tc := range []struct {
+		name, node         string
+		size, usage, items int64
+	}{
+		{"depth without items", `[{"name":"cut","dsize":4096,"gdu_asize":300,"gdu_dsize":12288}]`, 300, 12288, 1},
+		{"summary with zero size", `[{"name":"cut","gdu_asize":0}]`, 0, 0, 1},
+		{"usage only", `[{"name":"cut","dsize":4096,"gdu_dsize":8192}]`, EmptyDirSize, 8192, 1},
+		{"items only", `[{"name":"cut","items":4}]`, EmptyDirSize, 0, 4},
+		{"legacy without items", `[{"name":"cut","asize":300,"dsize":4096}]`, 300, 4096, 1},
+		{"archive without items", `[{"name":"a.zip","gdu_archive":"zip","gdu_asize":90,"gdu_dsize":100},
+			{"name":"data","asize":1000,"dsize":1000}]`, 90, 100, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := `[1,2,{"progname":"gdu"},[{"name":"/root"},` + tc.node + `]]`
+			dir, err := ReadAnalysis(bytes.NewBufferString(input))
+			require.NoError(t, err)
+			dir.UpdateStats(false)
+
+			assert.Equal(t, tc.size, dir.GetSize())
+			assert.Equal(t, tc.usage, dir.GetUsage())
+			assert.Equal(t, tc.items+1, dir.GetItemCount())
+		})
+	}
+}
+
 // In an export by ncdu, a directory's asize and dsize are its own.
 func TestReadNcduExport(t *testing.T) {
 	input := `[1,2,{"progname":"ncdu","progver":"2.4","timestamp":0},

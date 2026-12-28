@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dundee/gdu/v6/pkg/fs"
 )
 
 // ReadAnalysis reads an analysis exported as JSON (the ncdu format EncodeJSON
@@ -289,14 +291,32 @@ func jsonUint(v any) (uint64, bool) {
 // preserveExportedStats keeps the exported totals of a directory whose entries
 // do not add up to them: a browsed archive, or one exported without them.
 func preserveExportedStats(dir *Dir, stats exportedStats) {
-	if !stats.hasSize || !stats.hasUsage || !stats.hasItemCount {
+	if !stats.archive && len(dir.Files) != 0 {
 		return
 	}
-	// A leaf directory whose imported stats match the empty-dir placeholder
-	// carries nothing worth pinning: recomputation reproduces the same values.
-	// Only genuinely-empty leaves reach this point with placeholder stats;
-	// depth-truncated directories that held content export with items >= 2.
-	if !stats.archive && (len(dir.Files) != 0 || dir.HasEmptyDirPlaceholderStats()) {
+	if !stats.hasSize && !stats.hasUsage && !stats.hasItemCount {
+		return
+	}
+	// --output-attrs selects totals independently. Fill in only the ones
+	// left out, e.g. count the entries of a zip without losing its size.
+	if !stats.hasSize || !stats.hasUsage || !stats.hasItemCount {
+		var totals dirTotals
+		if len(dir.Files) != 0 {
+			totals, _, _ = aggregateDirEntries(dir.Files, dir.GetMtime(), dir.Flag, dir.Dev, fs.NewHardLinks(), false)
+		}
+		totals.ownUsage = dir.OwnUsage
+		count, size, usage := resolveDirStats(totals, false)
+		if !stats.hasSize {
+			dir.Size = size
+		}
+		if !stats.hasUsage {
+			dir.Usage = usage
+		}
+		if !stats.hasItemCount {
+			dir.ItemCount = count
+		}
+	}
+	if !stats.archive && dir.HasEmptyDirPlaceholderStats() {
 		return
 	}
 	dir.SetStatsFromJSON()
