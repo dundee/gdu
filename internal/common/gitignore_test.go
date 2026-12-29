@@ -38,6 +38,27 @@ func TestTranslateGitignorePattern(t *testing.T) {
 			skips:   []string{"/home/me/proj/a/build", "/home/me/proj/builder", "/elsewhere/build"},
 		},
 		{
+			name:    "rooted question marks match two characters",
+			pattern: "/??",
+			roots:   []string{"/scan"},
+			matches: []string{"/scan/ab"},
+			skips:   []string{"/scan/photos"},
+		},
+		{
+			name:    "rooted negated class excludes a prefix",
+			pattern: "/[!a]*",
+			roots:   []string{"/scan"},
+			matches: []string{"/scan/photos"},
+			skips:   []string{"/scan/ab"},
+		},
+		{
+			name:    "rooted stars separated by a slash match two levels",
+			pattern: "/*/*",
+			roots:   []string{"/scan"},
+			matches: []string{"/scan/ab/photos"},
+			skips:   []string{"/scan/ab"},
+		},
+		{
 			name:    "leading slash anchors to each of several scanned roots",
 			pattern: "/build",
 			roots:   []string{"/home/me/one", "/home/me/two"},
