@@ -290,8 +290,8 @@ func (a *App) getPaths() []string {
 	return []string{"."}
 }
 
-// resolvePaths turns the directory arguments into absolute paths, dropping
-// exact duplicates.
+// resolvePaths turns the arguments into absolute paths. Compare the targets
+// of symlinks, but keep the first path given for each scanned root.
 //
 // Nested paths are rejected rather than deduplicated: scanning both a directory
 // and something inside it would count the nested part twice in every total gdu
@@ -299,6 +299,7 @@ func (a *App) getPaths() []string {
 func (a *App) resolvePaths() ([]string, error) {
 	args := a.getPaths()
 	paths := make([]string, 0, len(args))
+	targets := make([]string, 0, len(args))
 	seen := make(map[string]struct{}, len(args))
 
 	for _, arg := range args {
@@ -306,11 +307,20 @@ func (a *App) resolvePaths() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if _, ok := seen[path]; ok {
+		if len(args) == 1 {
+			return []string{path}, nil
+		}
+		// Leave unreadable paths for the usual path check before the scan.
+		target := build.RootPathPrefix + path
+		if resolved, err := filepath.EvalSymlinks(target); err == nil {
+			target = resolved
+		}
+		if _, ok := seen[target]; ok {
 			continue
 		}
-		seen[path] = struct{}{}
+		seen[target] = struct{}{}
 		paths = append(paths, path)
+		targets = append(targets, target)
 	}
 
 	for i, path := range paths {
@@ -318,7 +328,8 @@ func (a *App) resolvePaths() ([]string, error) {
 			if i == j {
 				continue
 			}
-			if isSubPath(other, path) {
+			aliased := targets[i] != path || targets[j] != other
+			if isSubPath(other, path) || (aliased && isSubPath(targets[j], targets[i])) {
 				return nil, fmt.Errorf(
 					"directory %s is nested in %s, scanning both would count it twice", other, path,
 				)

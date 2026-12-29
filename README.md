@@ -207,7 +207,7 @@ The virtual top level directory itself has no counterpart on disk, so operations
 
 Regular files can be given next to the directories, as in `gdu *`, and are listed in the same way.
 
-Directories that are nested in one another are rejected, since scanning both would count the nested part twice. Exporting (`-o`) and database storage (`--db`) accept a single directory only.
+If several paths point to the same directory through symlinks, gdu scans it once using the first path given. Nested paths are rejected even when reached through a symlink, since scanning both would count the nested part twice. Exporting (`-o`) and database storage (`--db`) accept a single directory only.
 
 ## Modes
 
