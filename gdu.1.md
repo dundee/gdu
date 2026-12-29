@@ -25,8 +25,10 @@ is not so huge.
 More than one directory can be given. They are scanned one after another
 and presented together under a virtual top level directory named
 "(multiple)", listed by their absolute path. Regular files can be given
-next to the directories. Nested directories are rejected, as scanning both
-would count the nested part twice. Exporting (\--output-file) and database
+next to the directories. If several paths point to the same directory
+through symlinks, gdu scans it once using the first path given.
+Nested paths are rejected even when reached through a symlink, as scanning
+both would count the nested part twice. Exporting (\--output-file) and database
 storage (\--db) accept a single directory only.
 
 Generate shell completion scripts with **gdu completion**. Run

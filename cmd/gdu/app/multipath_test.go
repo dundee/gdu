@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/dundee/gdu/v6/internal/testdev"
@@ -76,6 +77,33 @@ func TestResolvePathsRejectsNestedPathsRegardlessOfOrder(t *testing.T) {
 	_, err := a.resolvePaths()
 
 	assert.ErrorContains(t, err, "would count it twice")
+}
+
+func TestResolvePathsThroughSymlinks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	base := t.TempDir()
+	root, alias := filepath.Join(base, "data"), filepath.Join(base, "link")
+	other := filepath.Join(base, "database")
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "child"), 0o700))
+	require.NoError(t, os.Mkdir(other, 0o700))
+	require.NoError(t, os.Symlink(root, alias))
+
+	// Keep the first spelling of a scanned root, including its symlinks.
+	a := &App{Args: []string{alias, root, other}}
+	paths, err := a.resolvePaths()
+	require.NoError(t, err)
+	assert.Equal(t, []string{alias, other}, paths)
+
+	for _, args := range [][]string{
+		{alias, filepath.Join(root, "child")},
+		{filepath.Join(alias, "child"), root},
+	} {
+		a.Args = args
+		_, err := a.resolvePaths()
+		assert.ErrorContains(t, err, "would count it twice")
+	}
 }
 
 func TestResolvePathsAllowsSiblingsWithSharedPrefix(t *testing.T) {
