@@ -138,7 +138,7 @@ func TranslateGitignorePattern(pattern string, scanRoots []string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	if matchesEveryPath(compiled) {
+	if matchesEveryPath(compiled) || (rooted && len(scanRoots) > 0 && strings.Trim(body, "*") == "") {
 		return "", errors.New(
 			"pattern matches every directory, which would hide the whole scan")
 	}

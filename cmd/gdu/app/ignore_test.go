@@ -196,3 +196,26 @@ func TestAnalyzePathWithNegatedGitignorePattern(t *testing.T) {
 	assert.Equal(t, out, "")
 	assert.NotNil(t, err)
 }
+
+func TestAnalyzePathWithMatchEverythingGitignorePattern(t *testing.T) {
+	fin := testdir.CreateTestDir()
+	defer fin()
+
+	for _, pattern := range []string{"/**", "/*"} {
+		t.Run(pattern, func(t *testing.T) {
+			out, err := runApp(
+				&Flags{
+					LogFile:             "/dev/null",
+					IgnoreFromGitignore: writeGitignore(t, "nested/\n"+pattern+"\n"),
+					NoHidden:            true,
+				},
+				[]string{"test_dir"},
+				false,
+				testdev.DevicesInfoGetterMock{},
+			)
+
+			assert.Equal(t, "", out)
+			assert.ErrorContains(t, err, "matches every directory")
+		})
+	}
+}

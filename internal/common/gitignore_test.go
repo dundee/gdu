@@ -38,6 +38,27 @@ func TestTranslateGitignorePattern(t *testing.T) {
 			skips:   []string{"/home/me/proj/a/build", "/home/me/proj/builder", "/elsewhere/build"},
 		},
 		{
+			name:    "rooted question marks match two characters",
+			pattern: "/??",
+			roots:   []string{"/scan"},
+			matches: []string{"/scan/ab"},
+			skips:   []string{"/scan/photos"},
+		},
+		{
+			name:    "rooted negated class excludes a prefix",
+			pattern: "/[!a]*",
+			roots:   []string{"/scan"},
+			matches: []string{"/scan/photos"},
+			skips:   []string{"/scan/ab"},
+		},
+		{
+			name:    "rooted stars separated by a slash match two levels",
+			pattern: "/*/*",
+			roots:   []string{"/scan"},
+			matches: []string{"/scan/ab/photos"},
+			skips:   []string{"/scan/ab"},
+		},
+		{
 			name:    "leading slash anchors to each of several scanned roots",
 			pattern: "/build",
 			roots:   []string{"/home/me/one", "/home/me/two"},
@@ -234,19 +255,21 @@ func TestSetIgnoreFromGitignoreNegatedPattern(t *testing.T) {
 }
 
 func TestSetIgnoreFromGitignoreMatchEverythingPattern(t *testing.T) {
-	for _, pattern := range []string{"*", "**", "**/", "/**", "**/*"} {
+	rootsCases := [][]string{nil, {"/scan/root"}, {"/"}, {`C:\`}, {"/scan/one", "/scan/two"}}
+	for _, pattern := range []string{"*", "**", "**/", "/*", "/*/", "/**", "/**/", "**/*"} {
 		t.Run(pattern, func(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, ".gitignore")
 			err := os.WriteFile(path, []byte("node_modules\n"+pattern+"\n"), 0o600)
 			assert.Nil(t, err)
 
-			ui := newTestUI()
-			err = ui.SetIgnoreFromGitignoreFile(path, nil)
+			for _, roots := range rootsCases {
+				ui := newTestUI()
+				err = ui.SetIgnoreFromGitignoreFile(path, roots)
 
-			assert.NotNil(t, err)
-			assert.Contains(t, err.Error(), "line 2")
-			assert.Contains(t, err.Error(), "matches every directory")
+				assert.ErrorContains(t, err, "line 2")
+				assert.ErrorContains(t, err, "matches every directory")
+			}
 		})
 	}
 }
