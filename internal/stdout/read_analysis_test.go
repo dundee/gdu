@@ -72,6 +72,17 @@ func TestReadAnalysisWithSummarize(t *testing.T) {
 	assert.Contains(t, output.String(), " gdu\n")
 }
 
+func TestReadAnalysisWithSummarizeOfRootDirectory(t *testing.T) {
+	input := bytes.NewBufferString(`[1,2,{"progname":"gdu"},[{"name":"/"},{"name":"file","asize":5,"dsize":4096}]]`)
+	output := &bytes.Buffer{}
+
+	ui := CreateStdoutUI(output, io.Discard, analyze.CreateTopDirAnalyzer(), &config.Settings{Display: config.Display{Summarize: true}})
+	err := ui.ReadAnalysis(input)
+
+	assert.Nil(t, err)
+	assert.Contains(t, output.String(), " /\n")
+}
+
 func TestReadAnalysisWithSummarizeAndTop(t *testing.T) {
 	input, err := os.OpenFile("../testdata/test.json", os.O_RDONLY, 0o644)
 	assert.Nil(t, err)
