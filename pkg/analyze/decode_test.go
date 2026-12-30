@@ -53,6 +53,18 @@ func TestReadAnalysis(t *testing.T) {
 	assert.Equal(t, 'H', alt2.Flag)
 }
 
+func TestReadAnalysisKeepsNameOfRootDirectory(t *testing.T) {
+	dir, err := ReadAnalysis(bytes.NewBufferString(
+		`[1,2,{"progname":"gdu"},[{"name":"/"},[{"name":"etc"},{"name":"hosts","asize":5,"dsize":4096}]]]`,
+	))
+
+	require.NoError(t, err)
+	assert.Equal(t, "/", dir.GetName())
+	assert.Equal(t, "/", dir.GetPath())
+	assert.Equal(t, "/etc", dir.Files[0].GetPath())
+	assert.Equal(t, "/etc/hosts", dir.Files[0].(*Dir).Files[0].GetPath())
+}
+
 func TestReadAnalysisPreservesTruncatedDirectoryStats(t *testing.T) {
 	input := bytes.NewBufferString(`
 		[1,2,{"progname":"gdu","progver":"development","timestamp":0},

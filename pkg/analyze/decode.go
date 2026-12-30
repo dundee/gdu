@@ -236,10 +236,15 @@ func parseDirectoryMetadata(item any, top, byGdu bool) (dir *Dir, stats exported
 	}
 
 	slashPos := strings.LastIndex(name, "/")
-	if slashPos > -1 {
+	switch {
+	case name == "/":
+		// nothing follows the slash; a scan of the root is named "/" too
+		dir.Name = name
+		dir.BasePath = name
+	case slashPos > -1:
 		dir.Name = name[slashPos+1:]
 		dir.BasePath = name[:slashPos+1]
-	} else {
+	default:
 		dir.Name = name
 	}
 
