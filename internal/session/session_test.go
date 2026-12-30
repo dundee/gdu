@@ -1,6 +1,7 @@
 package session
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"os"
@@ -342,6 +343,38 @@ func TestRescanWithDatabaseScansTheWholeTree(t *testing.T) {
 	assert.Same(t, rescanned, s.Root())
 	assert.Equal(t, path, rescanned.GetPath())
 	assert.Equal(t, int64(6), fs.DisplayedItemCount(rescanned))
+}
+
+// An archive and the directories inside it are not directories on disk, so
+// rescanning one scans the directory holding the archive.
+func TestRescanInsideAnArchiveScansTheDirectoryHoldingIt(t *testing.T) {
+	path := makeTree(t, "scan")
+	var archive bytes.Buffer
+	w := zip.NewWriter(&archive)
+	_, err := w.Create("sub/inner")
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+	writeFile(t, filepath.Join(path, "dir", "x.zip"), archive.String())
+
+	for _, archiveDir := range []string{"dir/x.zip", "dir/x.zip/sub"} {
+		t.Run(archiveDir, func(t *testing.T) {
+			s := New(common.NewUI(analyze.CreateAnalyzer(), &config.Settings{
+				Scan: config.Scan{ArchiveBrowsing: true},
+			}))
+			root := s.Scan(t.Context(), []string{path}, nil)
+			count := fs.DisplayedItemCount(root)
+			var old fs.Item = root
+			for name := range strings.SplitSeq(archiveDir, "/") {
+				old = child(t, old, name)
+			}
+
+			rescanned := s.Rescan(t.Context(), old, nil)
+
+			assert.Equal(t, filepath.Join(path, "dir"), rescanned.GetPath())
+			assert.Same(t, rescanned, child(t, root, "dir"))
+			assert.Equal(t, count, fs.DisplayedItemCount(root))
+		})
+	}
 }
 
 func TestLoadReadsAnExport(t *testing.T) {
