@@ -190,12 +190,18 @@ func (s *Session) scan(ctx context.Context, paths []string, grouped bool, observ
 }
 
 // Rescan scans dir, a directory of the tree, again and puts the result in its
-// place. It returns what the tree now holds at dir's place: the rescanned
+// place. When dir is an archive or a directory inside one, the directory
+// holding the archive is scanned and replaced instead. It returns the rescanned
 // directory, or the new top when the whole tree had to be scanned again.
 // Cancelling ctx stops the scan as it does for Scan.
 //
 // It changes the tree holding TreeLock, which the caller must not hold.
 func (s *Session) Rescan(ctx context.Context, dir fs.Item, observe Observer) fs.Item {
+	// only a directory on disk can be scanned, not one read from an archive
+	for analyze.IsArchiveDir(dir) {
+		dir = dir.GetParent()
+	}
+
 	parent := dir.GetParent()
 	if parent == nil {
 		s.tree.RLock()
