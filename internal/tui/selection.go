@@ -47,7 +47,7 @@ func (ui *UI) fileItemSelected(row, column int) {
 		nestedDir := origDir
 		for nestedDir.GetParent() != nil {
 			if selectedDir.GetName() == nestedDir.GetParent().GetName() {
-				index := ui.indexOf(nestedDir.GetName())
+				index := ui.indexOf(nestedDir)
 				if index >= 0 {
 					if ui.currentDir.GetPath() != ui.topDirPath {
 						index++
@@ -61,14 +61,15 @@ func (ui *UI) fileItemSelected(row, column int) {
 	}
 }
 
-// indexOf returns the position of the entry of the current directory named
-// name, as listed, or -1.
-func (ui *UI) indexOf(name string) int {
+// indexOf returns the position of dir among the entries of the current
+// directory, as listed, or -1. Scanned roots can share a name, so the paths are
+// compared too.
+func (ui *UI) indexOf(dir fs.Item) int {
 	defer ui.readTree()()
 	sortBy, sortOrder := ui.getSortParams()
 	i := 0
 	for item := range ui.currentDir.GetFiles(sortBy, sortOrder) {
-		if item.GetName() == name {
+		if item.GetName() == dir.GetName() && item.GetPath() == dir.GetPath() {
 			return i
 		}
 		i++
