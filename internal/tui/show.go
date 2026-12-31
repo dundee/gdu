@@ -342,20 +342,27 @@ func (ui *UI) showErrFromGo(msg string, err error) {
 	})
 }
 
+// headerText is the text of the header while no status message is shown.
+const headerText = " gdu ~ Use arrow keys to navigate, press ? for help "
+
 // messageTimeout is how long a transient status message stays in the header.
 const messageTimeout = 2 * time.Second
 
-// showMessage briefly replaces the header text with a status message and
-// restores the previous text afterwards.
+// showMessage briefly replaces the header text with a status message.
 func (ui *UI) showMessage(message string) {
-	previousText := ui.header.GetText(false)
 	ui.header.SetText(message)
+	ui.messageCount++
+	count := ui.messageCount
 
 	go func() {
 		time.Sleep(messageTimeout)
 		ui.app.QueueUpdateDraw(func() {
+			// a newer message stays for its own time
+			if count != ui.messageCount {
+				return
+			}
 			ui.header.Clear()
-			ui.header.SetText(previousText)
+			ui.header.SetText(headerText)
 		})
 	}()
 }
