@@ -197,6 +197,23 @@ func TestEnteringAndLeavingARootUnderTheVirtualDir(t *testing.T) {
 	assert.True(t, analyze.IsVirtualRootDir(ui.currentDir))
 }
 
+// Roots can share a base name, and leaving one selects that one again.
+func TestLeavingARootSelectsIt(t *testing.T) {
+	first, second := createNestedTestDirs(t)
+	ui := analyzeMultiplePaths(t, []string{first, second})
+
+	for row := range 2 {
+		ui.table.Select(row, 0)
+		entered := ui.table.GetCell(row, 0).Text
+		ui.handleRight()
+		assert.False(t, analyze.IsVirtualRootDir(ui.currentDir))
+
+		ui.handleLeft()
+		selected, _ := ui.table.GetSelection()
+		assert.Equal(t, entered, ui.table.GetCell(selected, 0).Text)
+	}
+}
+
 func TestHandleLeftAtVirtualRootDoesNotBrowseParent(t *testing.T) {
 	first, second := createMultiTestDirs(t)
 	ui := analyzeMultiplePaths(t, []string{first, second})
