@@ -71,8 +71,17 @@ func GetNestedMountpointsPaths(path string, mounts Devices) []string {
 				continue
 			}
 		}
-		if known && mount.FilesystemID != nil && filesystemID == *mount.FilesystemID {
-			continue
+		if known && mount.FilesystemID != nil {
+			if filesystemID == *mount.FilesystemID {
+				continue
+			}
+			// The mount table has one device number for a whole btrfs filesystem,
+			// while each of its subvolumes has its own, so compare those.
+			if mount.Fstype == "btrfs" {
+				if id, ok := GetFilesystemID(mount.MountPoint); ok && id == filesystemID {
+					continue
+				}
+			}
 		}
 		paths = append(paths, filepath.Join(path, relative))
 	}
