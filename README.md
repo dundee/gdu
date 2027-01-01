@@ -95,7 +95,7 @@ Flags:
       --output-attrs string            Export only selected JSON attributes (name,asize,dsize,shsize,items,mtime,notreg,ino,dev)
   -o, --output-file string             Export all info into file as JSON
   -r, --read-from-storage              Show the analysis stored by an earlier scan in the database (--db) instead of scanning
-      --reverse-sort                   Reverse the sorting order in non-interactive mode (smallest to largest by default)
+      --reverse-sort                   Reverse the sorting order in non-interactive mode (largest to smallest by default)
       --self-update                    Update gdu to the latest release, then run the rest of the command with it (only binaries from GitHub releases)
       --sequential                     Use sequential scanning (intended for rotating HDDs)
       --shell string                   Set the shell spawned with the b key

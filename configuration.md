@@ -225,7 +225,7 @@ Show sizes in KiB (or kB with `use-si-prefix`) in non-interactive mode
 
 #### `reverse-sort`
 
-Reverse the sorting order in non-interactive mode (smallest to largest by default)
+Reverse the sorting order in non-interactive mode (largest to smallest by default)
 
 #### `change-cwd`
 

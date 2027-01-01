@@ -114,7 +114,7 @@ terminals that reorder it themselves
 
 **-t**, **\--top**\[=0\] Show only top X largest files in non-interactive mode
 
-**\--reverse-sort**\[=false\] Reverse the sorting order in non-interactive mode (smallest to largest by default)
+**\--reverse-sort**\[=false\] Reverse the sorting order in non-interactive mode (largest to smallest by default)
 
 **-d**, **\--show-disks**\[=false\] Show all mounted disks
 
