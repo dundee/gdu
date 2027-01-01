@@ -183,6 +183,8 @@ func TestParseBlockSize(t *testing.T) {
 		{value: "1", size: 1, valid: true},
 		{value: "k", size: 1 << 10, suffix: "k", valid: true},
 		{value: "kB", size: 1e3, suffix: "kB", valid: true},
+		{value: "KB", size: 1e3, suffix: "KB", valid: true},
+		{value: "1KB", size: 1e3, valid: true},
 		{value: "1K", size: 1 << 10, valid: true},
 		{value: "1M", size: 1 << 20, valid: true},
 		{value: "1MB", size: 1e6, valid: true},
