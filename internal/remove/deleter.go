@@ -14,6 +14,8 @@ import (
 	"github.com/dundee/gdu/v6/pkg/fs"
 )
 
+const isWindows = runtime.GOOS == "windows"
+
 // Mode selects what Deleter.Delete does with an item.
 type Mode uint8
 
@@ -43,6 +45,7 @@ var (
 	ErrInArchive    error = refusal("items inside a browsed archive cannot be changed")
 	ErrNotInDir     error = refusal("the item is not an entry of the directory it is removed from")
 	ErrInvalidName  error = refusal("the item name is not a single path element")
+	ErrTrimmedName  error = refusal("Windows drops a dot or space at the end of a name, so another item could be changed")
 	ErrNotRegular   error = refusal("only regular files can be emptied")
 	ErrChanged      error = refusal("the item changed on disk while it was being emptied")
 	ErrRelocated    error = refusal("path changed on disk since the scan and now resolves outside the scanned root")
@@ -138,7 +141,9 @@ func NewDeleter(roots []string, opts ...Option) *Deleter {
 //   - lies inside a browsed archive,
 //   - is a scanned root (except for ModeEmpty, which keeps the root itself),
 //   - has a name which is not a single path element, or is not an entry of dir,
-//   - is outside every scanned root, or
+//   - is outside every scanned root,
+//   - has a path Windows resolves to another item, or is a directory to empty
+//     with such an entry, or
 //   - is now reached through a link leading out of its scanned root.
 //
 // ModeEmpty only truncates regular files, so it never writes through a link.
@@ -209,6 +214,9 @@ func (d *Deleter) resolve(dir, item fs.Item) (target, error) {
 	if !ok {
 		return target{}, ErrOutsideRoots
 	}
+	if isWindows && hasTrimmedName(t.rel) {
+		return target{}, ErrTrimmedName
+	}
 	if err := checkNotRelocated(t); err != nil {
 		return target{}, err
 	}
@@ -240,6 +248,18 @@ func isPathElement(name string) bool {
 	}
 	return !strings.ContainsAny(name, "/\x00"+string(filepath.Separator)) &&
 		filepath.VolumeName(name) == ""
+}
+
+// hasTrimmedName reports whether a name in path ends with a dot or a space.
+// NTFS can store such a name, but Windows drops the end of it when it resolves
+// a path: "notes." leads to notes, and os.Root does the same.
+func hasTrimmedName(path string) bool {
+	for name := range strings.SplitSeq(path, string(filepath.Separator)) {
+		if strings.HasSuffix(name, ".") || strings.HasSuffix(name, " ") {
+			return true
+		}
+	}
+	return false
 }
 
 // checkNotRelocated reports whether the directory holding t still resolves to
@@ -345,11 +365,22 @@ func (d *Deleter) checkEmptyDir(dir, item fs.Item) error {
 	}
 	// Emptying a scanned root keeps the root, so it is allowed; every entry
 	// is still checked on its own when it is removed.
-	if d.isRoot(filepath.Clean(item.GetPath())) {
+	if !d.isRoot(filepath.Clean(item.GetPath())) {
+		if _, err := d.resolve(dir, item); err != nil {
+			return err
+		}
+	}
+	if !isWindows {
 		return nil
 	}
-	_, err := d.resolve(dir, item)
-	return err
+	// Removing such an entry is refused, which must not happen only after
+	// other entries are gone.
+	for _, entry := range d.entries(item) {
+		if name := entry.GetName(); hasTrimmedName(name) {
+			return fmt.Errorf("entry %q: %w", name, ErrTrimmedName)
+		}
+	}
+	return nil
 }
 
 func (d *Deleter) emptyDir(dir, item fs.Item) error {
@@ -409,7 +440,7 @@ func (d *Deleter) emptyFile(dir, item fs.Item) error {
 // tell for infos taken by path, which a file opened through an os.Root lacks,
 // so it trusts the regular file check there.
 func sameFile(a, b os.FileInfo) bool {
-	return runtime.GOOS == "windows" || os.SameFile(a, b)
+	return isWindows || os.SameFile(a, b)
 }
 
 // entries returns the entries of dir, listed holding the tree's read lock.

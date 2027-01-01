@@ -267,6 +267,22 @@ func TestIsPathElement(t *testing.T) {
 	}
 }
 
+func TestHasTrimmedName(t *testing.T) {
+	for path, want := range map[string]bool{
+		"file":                         false,
+		".hidden":                      false,
+		"a b.txt":                      false,
+		filepath.Join("v1.0", " file"): false,
+		"notes.":                       true,
+		"notes ":                       true,
+		"...":                          true,
+		filepath.Join("v1.", "file"):   true,
+		filepath.Join("v1", "a ", "b"): true,
+	} {
+		assert.Equal(t, want, hasTrimmedName(path), "path %q", path)
+	}
+}
+
 // writeZip writes a zip archive holding the given entries.
 func writeZip(t *testing.T, path string, names ...string) {
 	t.Helper()
