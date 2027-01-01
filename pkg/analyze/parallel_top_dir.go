@@ -14,6 +14,29 @@ var _ Analyzer = (*TopDirAnalyzer)(nil)
 // It keeps only the totals of the directories below the top level.
 type TopDirAnalyzer struct {
 	BaseAnalyzer
+	progress topDirProgress
+}
+
+// The walk adds all files of the root before starting its subdirectories.
+// From then on, Files[firstDir:] holds directories in completion order.
+type topDirProgress struct {
+	mu       sync.Mutex
+	root     *SimpleDir
+	firstDir int
+}
+
+// CompletedDirs returns the number of top-level directories kept so far and
+// a copy of the last one, or zero values outside a scan. Sizes are provisional:
+// hard-linked files below the root are counted only after the walk.
+func (a *TopDirAnalyzer) CompletedDirs() (int, SimpleFile) {
+	p := &a.progress
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.root == nil || len(p.root.Files) == p.firstDir {
+		return 0, SimpleFile{}
+	}
+	dirs := p.root.Files[p.firstDir:]
+	return len(dirs), dirs[len(dirs)-1]
 }
 
 // CreateTopDirAnalyzer returns Analyzer
@@ -26,8 +49,12 @@ func CreateTopDirAnalyzer() *TopDirAnalyzer {
 // AnalyzeDir analyzes given path
 func (a *TopDirAnalyzer) AnalyzeDir(ctx context.Context, path string, opts Options) Node {
 	s := a.begin(ctx, opts)
-	sink := &topDirSink{scan: s, links: map[inodeKey]topDirLink{}}
+	sink := &topDirSink{topDirProgress: &a.progress, scan: s, links: map[inodeKey]topDirLink{}}
 	root := walkTree[*topDirNode](&a.BaseAnalyzer, s, sink, path, true).dir
+	// Stop exposing the entries before countLinks changes them in place.
+	sink.mu.Lock()
+	sink.root = nil
+	sink.mu.Unlock()
 	sink.countLinks(root)
 	return root
 }
@@ -39,9 +66,10 @@ type topDirNode struct {
 	dir    *SimpleDir
 	totals *runningTotals
 	name   string
-	// top is the name of the entry of the root which holds the directory,
-	// or is it
-	top string
+	// top is the direct child of the root which is, or holds, this directory.
+	// Its slot in the root's entries is set when that subtree completes.
+	top  *topDirNode
+	slot int
 	// links are the hard-linked files of the directory, unless it is the root
 	links []topDirLink
 }
@@ -51,7 +79,7 @@ type topDirLink struct {
 	key inodeKey
 	// top is the first, by name, of the entries of the root holding a link,
 	// where an in-memory scan counts the file
-	top string
+	top *topDirNode
 	// size and usage are what the file adds to top: zero, unless one of the
 	// links below the root claimed the file
 	size, usage int64
@@ -61,9 +89,9 @@ type topDirLink struct {
 // of its subdirectories.
 type topDirSink struct {
 	scan *scan
-	// mu guards the entries of the root, to which its subdirectories are
-	// added by the goroutines walking them, and links
-	mu sync.Mutex
+	// The progress lock guards the entries of the root, to which its
+	// subdirectories are added by the goroutines walking them, and links.
+	*topDirProgress
 	// links are the hard-linked files met below the root. Which of its links
 	// the walk meets first is a matter of timing, so countLinks adds each
 	// file to the totals once the walk is done.
@@ -72,12 +100,11 @@ type topDirSink struct {
 
 func (s *topDirSink) openDir(parent *topDirNode, path string, root bool) (*topDirNode, bool) {
 	if !root {
-		name := filepath.Base(path)
-		top := parent.top
+		child := &topDirNode{name: filepath.Base(path), top: parent.top}
 		if parent.dir != nil {
-			top = name
+			child.top = child
 		}
-		return &topDirNode{name: name, top: top}, true
+		return child, true
 	}
 	return &topDirNode{dir: &SimpleDir{
 		SimpleFile: SimpleFile{Name: filepath.Base(path), IsDir: true, ItemCount: 1},
@@ -134,9 +161,8 @@ func (s *topDirSink) addFile(node *topDirNode, entry *fileEntry) int64 {
 	if entry.link != (inodeKey{}) {
 		file.alreadyCounted = !s.scan.links.claim(entry.link)
 	}
-	s.mu.Lock()
+	// Until entriesDone publishes the root only its own walker can see it.
 	node.dir.Files = append(node.dir.Files, file)
-	s.mu.Unlock()
 	if file.alreadyCounted {
 		return 0
 	}
@@ -148,12 +174,16 @@ func (s *topDirSink) fileError(node *topDirNode) {
 		node.totals.setFlag('!')
 		return
 	}
-	s.mu.Lock()
 	node.dir.Flag = '!'
-	s.mu.Unlock()
 }
 
 func (s *topDirSink) entriesDone(node *topDirNode) {
+	if node.dir != nil {
+		s.mu.Lock()
+		s.root, s.firstDir = node.dir, len(node.dir.Files)
+		s.mu.Unlock()
+		return
+	}
 	if len(node.links) == 0 {
 		return
 	}
@@ -161,7 +191,9 @@ func (s *topDirSink) entriesDone(node *topDirNode) {
 	defer s.mu.Unlock()
 	for _, link := range node.links {
 		if seen, ok := s.links[link.key]; ok {
-			link.top = min(link.top, seen.top)
+			if seen.top.name < link.top.name {
+				link.top = seen.top
+			}
 			link.size += seen.size
 			link.usage += seen.usage
 		}
@@ -173,14 +205,9 @@ func (s *topDirSink) entriesDone(node *topDirNode) {
 // countLinks adds each hard-linked file met below the root to the entry of the
 // root holding the first of its links.
 func (s *topDirSink) countLinks(root *SimpleDir) {
-	dirs := make(map[string]*SimpleFile, len(root.Files))
-	for i := range root.Files {
-		if root.Files[i].IsDir {
-			dirs[root.Files[i].Name] = &root.Files[i]
-		}
-	}
 	for _, link := range s.links {
-		if dir := dirs[link.top]; dir != nil {
+		if slot := link.top.slot; slot != 0 {
+			dir := &root.Files[slot-1]
 			dir.Size += link.size
 			dir.Usage += link.usage
 		}
@@ -206,6 +233,10 @@ func (s *topDirSink) addDir(parent, child *topDirNode) {
 		ItemCount: itemCount,
 		IsDir:     true,
 	})
+	// A link can retain the child until countLinks. Keep its position,
+	// not a pointer into a slice that is still growing. Zero means absent.
+	child.slot = len(parent.dir.Files)
+	child.totals = nil
 }
 
 func (*topDirSink) discardDir(*topDirNode, *topDirNode) {}

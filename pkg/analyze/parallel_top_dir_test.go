@@ -112,6 +112,31 @@ func TestTopDirAnalyzeDirIgnoreFileTypeInSubDir(t *testing.T) {
 	assert.Equal(t, int64(2), simpleDir.Files[0].ItemCount)
 }
 
+func TestCompletedDirsBeforeCountingLinks(t *testing.T) {
+	a := CreateTopDirAnalyzer()
+	s := &topDirSink{scan: &scan{}, topDirProgress: &a.progress, links: map[inodeKey]topDirLink{}}
+	root, _ := s.openDir(nil, "root", true)
+	s.addFile(root, &fileEntry{name: "plain", size: 12})
+	s.entriesDone(root)
+	count, last := a.CompletedDirs()
+	assert.Zero(t, count)
+	assert.Zero(t, last)
+
+	child, _ := s.openDir(root, "sub", false)
+	s.readDir(child, dirStat{}, nil, 1)
+	s.addFile(child, &fileEntry{name: "data", size: 123, link: inodeKey{ino: 1}})
+	s.entriesDone(child)
+	s.addDir(root, child)
+	count, last = a.CompletedDirs()
+	assert.Equal(t, 1, count)
+	assert.Equal(t, "sub", last.Name)
+
+	// The observer's copy must not change when the final listing gets the size.
+	s.countLinks(root.dir)
+	assert.Equal(t, int64(123), root.dir.Files[1].Size)
+	assert.Zero(t, last.Size)
+}
+
 func TestTopDirAnalyzeDirProgress(t *testing.T) {
 	fin := testdir.CreateTestDir()
 	defer fin()

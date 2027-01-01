@@ -103,7 +103,10 @@ cannot be measured; ignored on other platforms
 **\--interactive**\[=false\] Force interactive mode even when output is not a TTY
 
 **-p**, **\--no-progress**\[=false\] Do not show progress in
-non-interactive mode
+non-interactive mode. On a terminal the default single-directory listing
+shows how many top-level directories have finished and the latest one's
+size when space permits. A tilde marks a provisional size until hard links
+are counted.
 
 **-u**, **\--no-unicode**\[=false\] Do not use Unicode symbols (on by itself when the terminal cannot show them)
 

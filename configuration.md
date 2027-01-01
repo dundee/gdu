@@ -115,7 +115,9 @@ Force interactive mode even when output is not a TTY
 
 #### `no-progress`
 
-Do not show progress in non-interactive mode
+Hide the progress line in non-interactive mode. On a terminal the default
+single-directory listing shows the number of completed top-level directories
+and the most recent one's provisional size when space permits.
 
 #### `no-unicode`
 
