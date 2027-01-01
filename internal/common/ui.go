@@ -168,7 +168,7 @@ func blockSizeMultiplier(unit string) (int64, bool) {
 		return 1, true
 	case "k", "K", "Ki", "KiB":
 		return 1 << 10, true
-	case "kB":
+	case "kB", "KB":
 		return 1e3, true
 	case "M", "Mi", "MiB":
 		return 1 << 20, true
