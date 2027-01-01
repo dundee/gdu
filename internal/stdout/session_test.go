@@ -89,6 +89,14 @@ func TestScanProgressShowsCompletedDirectory(t *testing.T) {
 	assert.Empty(t, ui.completedDir(100))
 }
 
+func TestScanLineOnANarrowTerminal(t *testing.T) {
+	ui := CreateStdoutUI(io.Discard, io.Discard, analyze.CreateAnalyzer(), &config.Settings{})
+	p := session.Progress{Progress: analyze.Progress{ItemCount: 1234, TotalUsage: 2048}}
+	assert.Equal(t, "1,234 items 2.0 KiB", ui.scanLine(p, 19))
+	assert.Equal(t, "1,234 items", ui.scanLine(p, 18))
+	assert.Equal(t, "1,234", ui.scanLine(p, 5))
+}
+
 func TestFitProgress(t *testing.T) {
 	assert.Equal(t, "a???", fitProgress("a\r\n\x1b\u754c", 5))
 	assert.Equal(t, "\u754ce\u0301", fitProgress("\u754ce\u0301x", 3))
