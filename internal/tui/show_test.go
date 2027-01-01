@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/dundee/gdu/v6/internal/config"
 	"github.com/dundee/gdu/v6/internal/testapp"
@@ -200,4 +202,35 @@ func TestParentRowIsPaddedToColumnsWidth(t *testing.T) {
 	parentRow := ui.table.GetCell(0, 0).Text
 
 	assert.Equal(t, strings.Repeat(" ", ui.columnsWidth())+"[::b]/..", parentRow)
+}
+
+func TestHeaderComesBackAfterTwoMessages(t *testing.T) {
+	simScreen := testapp.CreateSimScreen()
+	defer simScreen.Fini()
+
+	app := testapp.CreateMockedApp(false)
+	ui := CreateUI(app, simScreen, &bytes.Buffer{}, analyze.CreateAnalyzer(), &config.Settings{})
+
+	synctest.Test(t, func(t *testing.T) {
+		done := 0
+		wait := func(d time.Duration) {
+			time.Sleep(d)
+			synctest.Wait()
+			draws := app.GetUpdateDraws()
+			for _, f := range draws[done:] {
+				f()
+			}
+			done = len(draws)
+		}
+
+		ui.showMessage(" first")
+		wait(messageTimeout / 2)
+		ui.showMessage(" second")
+
+		wait(messageTimeout / 2)
+		assert.Equal(t, " second", ui.header.GetText(false), "the second message is shown for its full time")
+
+		wait(messageTimeout / 2)
+		assert.Equal(t, headerText, ui.header.GetText(false))
+	})
 }

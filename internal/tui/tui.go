@@ -38,6 +38,7 @@ type UI struct {
 	*common.UI
 	grid                    *tview.Grid
 	header                  *tview.TextView
+	messageCount            int
 	footer                  *tview.Flex
 	footerLabel             *tview.TextView
 	currentDirLabel         *tview.TextView
@@ -188,7 +189,7 @@ func CreateUI(app TermApplication, screen tcell.Screen, output io.Writer, analyz
 	ui.app.SetMouseCapture(ui.onMouse)
 
 	ui.header = tview.NewTextView()
-	ui.header.SetText(" gdu ~ Use arrow keys to navigate, press ? for help ")
+	ui.header.SetText(headerText)
 	ui.header.SetTextColor(tcell.GetColor(ui.headerTextColor))
 	ui.header.SetBackgroundColor(tcell.GetColor(ui.headerBackgroundColor))
 
