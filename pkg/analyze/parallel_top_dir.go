@@ -39,9 +39,10 @@ type topDirNode struct {
 	dir    *SimpleDir
 	totals *runningTotals
 	name   string
-	// top is the name of the entry of the root which holds the directory,
-	// or is it
-	top string
+	// top is the direct child of the root which is, or holds, this directory.
+	// Its slot in the root's entries is set when that subtree completes.
+	top  *topDirNode
+	slot int
 	// links are the hard-linked files of the directory, unless it is the root
 	links []topDirLink
 }
@@ -51,7 +52,7 @@ type topDirLink struct {
 	key inodeKey
 	// top is the first, by name, of the entries of the root holding a link,
 	// where an in-memory scan counts the file
-	top string
+	top *topDirNode
 	// size and usage are what the file adds to top: zero, unless one of the
 	// links below the root claimed the file
 	size, usage int64
@@ -72,12 +73,11 @@ type topDirSink struct {
 
 func (s *topDirSink) openDir(parent *topDirNode, path string, root bool) (*topDirNode, bool) {
 	if !root {
-		name := filepath.Base(path)
-		top := parent.top
+		child := &topDirNode{name: filepath.Base(path), top: parent.top}
 		if parent.dir != nil {
-			top = name
+			child.top = child
 		}
-		return &topDirNode{name: name, top: top}, true
+		return child, true
 	}
 	return &topDirNode{dir: &SimpleDir{
 		SimpleFile: SimpleFile{Name: filepath.Base(path), IsDir: true, ItemCount: 1},
@@ -161,7 +161,9 @@ func (s *topDirSink) entriesDone(node *topDirNode) {
 	defer s.mu.Unlock()
 	for _, link := range node.links {
 		if seen, ok := s.links[link.key]; ok {
-			link.top = min(link.top, seen.top)
+			if seen.top.name < link.top.name {
+				link.top = seen.top
+			}
 			link.size += seen.size
 			link.usage += seen.usage
 		}
@@ -173,14 +175,9 @@ func (s *topDirSink) entriesDone(node *topDirNode) {
 // countLinks adds each hard-linked file met below the root to the entry of the
 // root holding the first of its links.
 func (s *topDirSink) countLinks(root *SimpleDir) {
-	dirs := make(map[string]*SimpleFile, len(root.Files))
-	for i := range root.Files {
-		if root.Files[i].IsDir {
-			dirs[root.Files[i].Name] = &root.Files[i]
-		}
-	}
 	for _, link := range s.links {
-		if dir := dirs[link.top]; dir != nil {
+		if slot := link.top.slot; slot != 0 {
+			dir := &root.Files[slot-1]
 			dir.Size += link.size
 			dir.Usage += link.usage
 		}
@@ -206,6 +203,10 @@ func (s *topDirSink) addDir(parent, child *topDirNode) {
 		ItemCount: itemCount,
 		IsDir:     true,
 	})
+	// A link can retain the child until countLinks. Keep its position,
+	// not a pointer into a slice that is still growing. Zero means absent.
+	child.slot = len(parent.dir.Files)
+	child.totals = nil
 }
 
 func (*topDirSink) discardDir(*topDirNode, *topDirNode) {}
