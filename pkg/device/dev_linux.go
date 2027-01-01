@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"slices"
 	"strconv"
@@ -130,7 +131,10 @@ func processMounts(mounts Devices, ignoreErrors bool) (devices Devices, err erro
 			info := &unix.Statfs_t{}
 			err = unix.Statfs(mount.MountPoint, info)
 			if err != nil && !ignoreErrors {
-				return nil, err
+				// One mount that cannot be read, such as one below a directory only
+				// root may enter, must not hide all the others.
+				slog.Warn("device not listed", "mountpoint", mount.MountPoint, "err", err)
+				continue
 			}
 
 			mount.Size = int64(info.Bsize) * int64(info.Blocks)

@@ -3,7 +3,7 @@
 package device
 
 import (
-	"fmt"
+	"log/slog"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -15,7 +15,10 @@ func processMounts(mounts Devices, ignoreErrors bool) (devices Devices, err erro
 			info := &unix.Statfs_t{}
 			err = unix.Statfs(mount.MountPoint, info)
 			if err != nil && !ignoreErrors {
-				return nil, fmt.Errorf("getting stats for mount point: \"%s\", %w", mount.MountPoint, err)
+				// One mount that cannot be read, such as one below a directory only
+				// root may enter, must not hide all the others.
+				slog.Warn("device not listed", "mountpoint", mount.MountPoint, "err", err)
+				continue
 			}
 
 			mount.Size = int64(info.F_bsize) * int64(info.F_blocks)
