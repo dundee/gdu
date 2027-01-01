@@ -219,6 +219,11 @@ In non-interactive mode (and without `--top` and `--depth` flags), gdu uses a me
 This means memory usage stays constant regardless of how large the scanned directory tree is.
 When `--top` or `--depth` flags are used, the full directory tree is built in memory as in interactive mode.
 
+With the default top-level analyzer, `gdu -n` shows completed directories on the progress line while scanning a single directory on a terminal.
+For example, `1,575,919 items 41.4 GiB | 3 done, last ~1.5 GiB /batch1` means three top-level directories have finished and `batch1` finished most recently.
+If several directories finish between refreshes, only the latest name is shown, space permitting. The `~` marks a provisional size because hard links are counted at the end.
+Summary mode omits these details. Use `-p` to hide progress. Redirected output contains only the final listing.
+
 Directories gdu cannot read are flagged with `!`. In non-interactive mode gdu also reports each of them on stderr, as `du` does (`gdu: cannot read directory '/root/x': Permission denied`); the listing on stdout and the exit status stay as they are. The export (`-o`) marks them with `"read_error":true`, as ncdu does.
 
 Export mode (flag `-o`) outputs all usage data as JSON, which can be later opened using the `-f` flag. In interactive mode, press `Esc` or `Ctrl+C` during a scan to stop scheduling new work and keep the results found so far; pressing `Ctrl+C` again while the scan is stopping quits gdu. If you would rather have the first `Ctrl+C` quit gdu outright, use `--ctrl-c-quits`; `Esc` keeps working either way.

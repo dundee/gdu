@@ -2,6 +2,7 @@ package stdout
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/dundee/gdu/v6/internal/common"
@@ -211,16 +212,21 @@ func (ui *UI) formatCount(count int64) string {
 }
 
 func (ui *UI) formatSize(size int64) string {
+	val, unit := ui.sizeParts(size)
+	return ui.orange.Sprint(val) + unit
+}
+
+// sizeParts keeps the colour codes out of the width of a size.
+func (ui *UI) sizeParts(size int64) (value, unit string) {
 	if ui.noPrefix {
-		return ui.orange.Sprintf("%d", size)
+		return strconv.FormatInt(size, 10), ""
 	}
 	if formatted, ok := ui.FormatBlockSize(size); ok {
-		return ui.orange.Sprint(formatted)
+		return formatted, ""
 	}
 	if ui.fixedBase > 0 {
 		val := float64(size) / ui.fixedBase
-		return ui.orange.Sprintf("%.1f", val) + ui.fixedSuffix
+		return strconv.FormatFloat(val, 'f', 1, 64), ui.fixedSuffix
 	}
-	val, unit := common.SplitSize(size, ui.UseSIPrefix)
-	return ui.orange.Sprint(val) + unit
+	return common.SplitSize(size, ui.UseSIPrefix)
 }

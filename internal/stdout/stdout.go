@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"strings"
 	"sync"
 	"time"
 	"unicode"
@@ -19,6 +20,8 @@ import (
 	"github.com/dundee/gdu/v6/pkg/device"
 	"github.com/dundee/gdu/v6/pkg/fs"
 	"github.com/fatih/color"
+	"github.com/rivo/uniseg"
+	"golang.org/x/term"
 )
 
 // UI struct
@@ -311,24 +314,99 @@ func (ui *UI) scanObserver() session.Observer {
 	}
 	i := 0
 	return func(p session.Progress) {
-		fmt.Fprint(ui.output, emptyRow(100))
-		fmt.Fprintf(ui.output, "\r %s ", string(ui.progressRunes[i]))
-		if p.Phase == session.Finalizing {
-			fmt.Fprint(ui.output, "Calculating disk usage...")
-		} else {
-			fmt.Fprint(ui.output, "Scanning... Total items: "+
-				ui.red.Sprint(common.FormatNumber(p.ItemCount))+
-				" size: "+
-				ui.formatSize(p.TotalUsage))
+		width := ui.progressWidth()
+		if width < 3 {
+			return
 		}
+		var line string
+		if p.Phase == session.Finalizing {
+			line = fitProgress("Calculating disk usage...", width-3)
+		} else {
+			line = ui.scanLine(p, width-3)
+		}
+		fmt.Fprintf(ui.output, "%s\r %c %s", emptyRow(width), ui.progressRunes[i], line)
 		i = (i + 1) % len(ui.progressRunes)
 	}
+}
+
+// Keep the progress on a single row, leaving the last column free.
+func (ui *UI) progressWidth() int {
+	if out, ok := ui.output.(*os.File); ok {
+		if cols, _, err := term.GetSize(int(out.Fd())); err == nil && cols > 0 {
+			return min(cols-1, 100)
+		}
+	}
+	return 100
+}
+
+func (ui *UI) scanLine(p session.Progress, width int) string {
+	items := common.FormatNumber(p.ItemCount)
+	value, unit := ui.sizeParts(p.TotalUsage)
+	compact := items + " items " + value + unit
+	if len(compact) > width {
+		return fitProgress(items+" items", width)
+	}
+	detail := ui.completedDir(width - len(compact))
+	usage := ui.orange.Sprint(value) + unit
+	if detail == "" && len("Scanning... Total items: "+items+" size: "+value+unit) <= width {
+		return "Scanning... Total items: " + ui.red.Sprint(items) + " size: " + usage
+	}
+	return ui.red.Sprint(items) + " items " + usage + detail
+}
+
+// Sample at the spinner's pace. The walk never waits for terminal output.
+func (ui *UI) completedDir(width int) string {
+	top, ok := ui.Analyzer.(*analyze.TopDirAnalyzer)
+	if !ok || ui.summarize {
+		return ""
+	}
+	count, last := top.CompletedDirs()
+	if count == 0 {
+		return ""
+	}
+	done := fmt.Sprintf(" | %d done", count)
+	if len(done) > width {
+		return ""
+	}
+	size := last.Usage
+	if ui.ShowApparentSize {
+		size = last.Size
+	}
+	value, unit := ui.sizeParts(size)
+	prefix := done + ", last ~" + value + unit + " /"
+	if name := fitProgress(last.Name, width-len(prefix)); name != "" {
+		return prefix + name
+	}
+	return done
+}
+
+// fitProgress keeps control characters in a directory name off the terminal
+// and never cuts a grapheme cluster in half.
+func fitProgress(s string, width int) string {
+	if s == "" || width <= 0 {
+		return ""
+	}
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return '?'
+		}
+		return r
+	}, s)
+	g := uniseg.NewGraphemes(s)
+	for g.Next() {
+		width -= g.Width()
+		if width < 0 {
+			start, _ := g.Positions()
+			return s[:start]
+		}
+	}
+	return s
 }
 
 // clearProgress removes the progress line printed by scanObserver.
 func (ui *UI) clearProgress() {
 	if ui.ShowProgress {
-		fmt.Fprint(ui.output, emptyRow(100), "\r")
+		fmt.Fprint(ui.output, emptyRow(ui.progressWidth()), "\r")
 	}
 }
 

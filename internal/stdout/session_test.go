@@ -5,7 +5,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/dundee/gdu/v6/internal/config"
 	"github.com/dundee/gdu/v6/internal/session"
@@ -30,6 +32,67 @@ func TestScanObserverPrintsTheProgress(t *testing.T) {
 	output.Reset()
 	ui.clearProgress()
 	assert.NotContains(t, output.String(), "Scanning")
+}
+
+func TestScanProgressShowsCompletedDirectory(t *testing.T) {
+	root := t.TempDir()
+	for _, file := range []string{"root", "batch1/nested/data", "batch2/wait", "batch3/next"} {
+		path := filepath.Join(root, file)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte("example"), 0o644))
+	}
+
+	// Finish batch1, then batch3, while batch2 keeps the scan open.
+	a := analyze.CreateTopDirAnalyzer()
+	next, resume, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	release := sync.OnceFunc(func() { close(next) })
+	go func() {
+		defer close(done)
+		a.AnalyzeDir(t.Context(), root, analyze.Options{MinSize: 2, IgnoreFile: func(name string) bool {
+			switch name {
+			case "wait":
+				<-resume
+			case "next":
+				<-next
+			}
+			return false
+		}})
+	}()
+	finish := sync.OnceFunc(func() {
+		release()
+		close(resume)
+		<-done
+	})
+	defer finish()
+
+	var out bytes.Buffer
+	ui := CreateStdoutUI(&out, io.Discard, a, &config.Settings{Display: config.Display{
+		Progress: true, NoPrefix: true, ApparentSize: true,
+	}})
+	observe := ui.scanObserver()
+	check := func(want string) {
+		t.Helper()
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			out.Reset()
+			observe(session.Progress{Progress: a.GetProgress()})
+			assert.Contains(c, out.String(), want)
+			assert.NotContains(c, out.String(), "\n")
+		}, 3*time.Second, time.Millisecond)
+	}
+	check("1 done, last ~7 /batch1")
+	assert.Equal(t, " | 1 done", ui.completedDir(14))
+	assert.Empty(t, ui.completedDir(5))
+	release()
+	check("2 done, last ~7 /batch3")
+
+	finish()
+	assert.Empty(t, ui.completedDir(100))
+}
+
+func TestFitProgress(t *testing.T) {
+	assert.Equal(t, "a???", fitProgress("a\r\n\x1b\u754c", 5))
+	assert.Equal(t, "\u754ce\u0301", fitProgress("\u754ce\u0301x", 3))
+	assert.Empty(t, fitProgress("\u754c", 1))
 }
 
 func TestScanObserverIsNilWithoutProgress(t *testing.T) {
