@@ -278,3 +278,49 @@ func unsetBlockSizeEnvironment(t *testing.T) {
 	os.Unsetenv("BLOCK_SIZE")
 	os.Unsetenv("BLOCKSIZE")
 }
+
+func TestSplitSizeRoundsUpToNextUnit(t *testing.T) {
+	tests := []struct {
+		size  int64
+		useSI bool
+		want  string
+	}{
+		{1023, false, "1023 B"},
+		{1 << 10, false, "1.0 KiB"},
+		{1023 << 10, false, "1023.0 KiB"},
+		{1<<20 - 100, false, "1023.9 KiB"},
+		{1<<20 - 1, false, "1.0 MiB"},
+		{1 << 20, false, "1.0 MiB"},
+		{1<<30 - 1, false, "1.0 GiB"},
+		{1<<40 - 1, false, "1.0 TiB"},
+		{1<<50 - 1, false, "1.0 PiB"},
+		{1<<60 - 1, false, "1.0 EiB"},
+		{1 - 1<<20, false, "-1.0 MiB"},
+		{999, true, "999 B"},
+		{1e3, true, "1.0 kB"},
+		{999_900, true, "999.9 kB"},
+		{1e6 - 1, true, "1.0 MB"},
+		{1e9 - 1, true, "1.0 GB"},
+		{1e12 - 1, true, "1.0 TB"},
+		{1e15 - 1, true, "1.0 PB"},
+		{1e18 - 1, true, "1.0 EB"},
+	}
+	for _, tt := range tests {
+		value, unit := SplitSize(tt.size, tt.useSI)
+		assert.Equal(t, tt.want, value+unit, "size %d, SI %t", tt.size, tt.useSI)
+	}
+}
+
+func TestSplitCountRoundsUpToNextUnit(t *testing.T) {
+	tests := map[int64]string{
+		999:     "999",
+		1e3:     "1.0k",
+		999_900: "999.9k",
+		1e6 - 1: "1.0M",
+		1e9 - 1: "1.0G",
+	}
+	for count, want := range tests {
+		value, unit := SplitCount(count)
+		assert.Equal(t, want, value+unit, "count %d", count)
+	}
+}

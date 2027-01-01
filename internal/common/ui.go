@@ -234,6 +234,13 @@ func FormatNumber(n int64) string {
 	return string(out)
 }
 
+// reachesUnit reports whether value is shown in unit rather than in the next
+// smaller one, base times smaller. A value just below unit is too when it would
+// be rounded up to base there: 1048575 bytes are 1.0 MiB, not 1024.0 KiB.
+func reachesUnit(value, unit, base float64) bool {
+	return math.Round(value/(unit/base)*10) >= base*10
+}
+
 // SplitSize formats size into its numeric string and unit suffix (including
 // the leading space), using SI (base 1000) or binary (base 1024) prefixes.
 func SplitSize(size int64, useSI bool) (value, unit string) {
@@ -242,17 +249,17 @@ func SplitSize(size int64, useSI bool) (value, unit string) {
 
 	if useSI {
 		switch {
-		case asize >= E:
+		case reachesUnit(asize, E, K):
 			return fmt.Sprintf("%.1f", fsize/E), " EB"
-		case asize >= P:
+		case reachesUnit(asize, P, K):
 			return fmt.Sprintf("%.1f", fsize/P), " PB"
-		case asize >= T:
+		case reachesUnit(asize, T, K):
 			return fmt.Sprintf("%.1f", fsize/T), " TB"
-		case asize >= G:
+		case reachesUnit(asize, G, K):
 			return fmt.Sprintf("%.1f", fsize/G), " GB"
-		case asize >= M:
+		case reachesUnit(asize, M, K):
 			return fmt.Sprintf("%.1f", fsize/M), " MB"
-		case asize >= K:
+		case reachesUnit(asize, K, K):
 			return fmt.Sprintf("%.1f", fsize/K), " kB"
 		default:
 			return strconv.FormatInt(size, 10), " B"
@@ -260,17 +267,17 @@ func SplitSize(size int64, useSI bool) (value, unit string) {
 	}
 
 	switch {
-	case asize >= Ei:
+	case reachesUnit(asize, Ei, Ki):
 		return fmt.Sprintf("%.1f", fsize/Ei), " EiB"
-	case asize >= Pi:
+	case reachesUnit(asize, Pi, Ki):
 		return fmt.Sprintf("%.1f", fsize/Pi), " PiB"
-	case asize >= Ti:
+	case reachesUnit(asize, Ti, Ki):
 		return fmt.Sprintf("%.1f", fsize/Ti), " TiB"
-	case asize >= Gi:
+	case reachesUnit(asize, Gi, Ki):
 		return fmt.Sprintf("%.1f", fsize/Gi), " GiB"
-	case asize >= Mi:
+	case reachesUnit(asize, Mi, Ki):
 		return fmt.Sprintf("%.1f", fsize/Mi), " MiB"
-	case asize >= Ki:
+	case reachesUnit(asize, Ki, Ki):
 		return fmt.Sprintf("%.1f", fsize/Ki), " KiB"
 	default:
 		return strconv.FormatInt(size, 10), " B"
@@ -282,11 +289,11 @@ func SplitCount(count int64) (value, unit string) {
 	count64 := float64(count)
 
 	switch {
-	case count64 >= G:
+	case reachesUnit(count64, G, K):
 		return fmt.Sprintf("%.1f", count64/G), "G"
-	case count64 >= M:
+	case reachesUnit(count64, M, K):
 		return fmt.Sprintf("%.1f", count64/M), "M"
-	case count64 >= K:
+	case reachesUnit(count64, K, K):
 		return fmt.Sprintf("%.1f", count64/K), "k"
 	default:
 		return strconv.FormatInt(count, 10), ""
