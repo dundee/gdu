@@ -3,6 +3,7 @@
 package device
 
 import (
+	"log/slog"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -14,7 +15,10 @@ func processMounts(mounts Devices, ignoreErrors bool) (devices Devices, err erro
 			info := &unix.Statvfs_t{}
 			err = unix.Statvfs(mount.MountPoint, info)
 			if err != nil && !ignoreErrors {
-				return nil, err
+				// One mount that cannot be read, such as one below a directory only
+				// root may enter, must not hide all the others.
+				slog.Warn("device not listed", "mountpoint", mount.MountPoint, "err", err)
+				continue
 			}
 
 			mount.Size = int64(info.Bsize) * int64(info.Blocks)
