@@ -4,6 +4,7 @@ package device
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -128,6 +129,23 @@ func TestNoCrossIgnoresHiddenMountInfoRecords(t *testing.T) {
 	assert.Equal(t, []string{filepath.Join(root, "same", "visible")}, GetNestedMountpointsPaths(root, mounts))
 }
 
+func TestNoCrossComparesSubvolumesOfTheSameBtrfs(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(root, "bind"), 0o755))
+	// btrfs: stat gives another device number than the mount table, 0:0 here
+	table := Device{Fstype: "btrfs", FilesystemID: parseFilesystemID("0:0")}
+	at := func(path string) *Device {
+		mount := table
+		mount.MountPoint = path
+		return &mount
+	}
+
+	mounts := Devices{at("/"), at(filepath.Join(root, "bind")), at("/proc"), at(filepath.Join(root, "gone"))}
+	assert.Equal(t, []string{filepath.Join(root, "gone")}, GetNestedMountpointsPaths(root, mounts))
+	// /proc stands for a mounted subvolume: stat gives a third number
+	assert.Contains(t, GetNestedMountpointsPaths("/", mounts), "/proc")
+}
+
 func TestDefaultMountTableHasFilesystemIDs(t *testing.T) {
 	mounts, err := Getter.GetMounts()
 	require.NoError(t, err)
@@ -136,6 +154,9 @@ func TestDefaultMountTableHasFilesystemIDs(t *testing.T) {
 			id, known := GetFilesystemID("/")
 			require.True(t, known)
 			require.NotNil(t, mount.FilesystemID)
+			if mount.Fstype == "btrfs" {
+				return // stat gives the number of the subvolume
+			}
 			assert.Equal(t, id, *mount.FilesystemID)
 			return
 		}
